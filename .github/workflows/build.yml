@@ -13,7 +13,7 @@ jobs:
         with: {gradle-version: '8.9'}
       - name: Create project
         run: |
-          mkdir -p app/src/main/{assets,java/com/timecalc,res/drawable}
+          mkdir -p app/src/main/{assets,java/com/timecalc,res/drawable-nodpi}
           cp "$(ls *.html | head -n 1)" app/src/main/assets/index.html
           cat > settings.gradle <<'X'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -42,13 +42,8 @@ jobs:
             </application>
           </manifest>
           X
-          cat > app/src/main/res/drawable/icon.xml <<'X'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-            <path android:fillColor="#1F5FD6" android:pathData="M24,2a22,22 0,1 0,0.1 0z"/>
-            <path android:fillColor="#FFFFFF" android:pathData="M22,11h4v12l9,5 -2,4 -11,-7z"/>
-          </vector>
-          X
+          img=$(ls *.jpg *.jpeg *.png 2>/dev/null | head -n 1)
+          convert "$img" -gravity west -crop 98.5%x100%+0+0 +repage -fuzz 5% -trim +repage -resize 420x420 -gravity center -background white -extent 512x512 app/src/main/res/drawable-nodpi/icon.png
           cat > app/src/main/java/com/timecalc/MainActivity.java <<'X'
           package com.timecalc;
           import android.app.Activity;
