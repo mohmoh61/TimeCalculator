@@ -59,7 +59,7 @@ header{display:flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(1
 <section id="pad" hidden><div id="padName"></div><div id="padVal"></div><div id="keys"></div></section>
 </main>
 <script>
-const DEF={to:600,s1:90,b1:15,b2:15,s2:90,sec:30,ld:1200};
+const DEF={to:600,s1:105,b1:15,b2:15,s2:75,sec:30,ld:1200};
 const NAMES={to:'Takeoff',s1:'1st Serv',b1:'Break 1',b2:'Break 2',s2:'2nd Serv',sec:'SEC',ld:'Landing'};
 let v={...DEF},edit=null,buf='',plan;
 try{const s=JSON.parse(localStorage.getItem('timecalc'));if(s)for(const k in DEF)if(Number.isInteger(s[k])&&s[k]>=0&&s[k]<1440)v[k]=s[k]}catch(e){}

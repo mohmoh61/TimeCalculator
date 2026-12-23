@@ -42,6 +42,8 @@ jobs:
             </application>
           </manifest>
           X
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           img=$(ls *.jpg *.jpeg *.png 2>/dev/null | head -n 1)
           convert "$img" -gravity west -crop 98.5%x100%+0+0 +repage -fuzz 5% -trim +repage -resize 420x420 -gravity center -background white -extent 512x512 app/src/main/res/drawable-nodpi/icon.png
           cat > app/src/main/java/com/timecalc/MainActivity.java <<'X'
