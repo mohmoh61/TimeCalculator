@@ -79,11 +79,13 @@ const clock=m=>{m%=1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
 const hms=s=>Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60);
 function calc(v){
   const flight=(v.ld-v.to+1440)%1440;
-  const total=flight-v.s1-v.s2-v.sec-v.b1-v.b2;
-  if(total<2)return{flight,total,short:true};
-  const r1=Math.floor(total/2),r2=total-r1;
-  const a=v.to+v.s1,b=a+r1+v.b1;
-  return{flight,total,r1,r2,a,b,short:false};
+  const free=flight-v.s1-v.s2-v.sec-v.b1-v.b2;
+  if(free<30)return{flight,total:free,short:true};
+  // each rest is a whole quarter hour; the leftover goes to the two services
+  const r1=Math.floor(free/30)*15,r2=r1,extra=free-r1-r2;
+  const x1=Math.floor(extra/2),x2=extra-x1,s1=v.s1+x1,s2=v.s2+x2;
+  const a=v.to+s1,b=a+r1+v.b1;
+  return{flight,total:r1+r2,r1,r2,x1,x2,s1,s2,a,b,short:false};
 }
 function render(){
   plan=calc(v);const p=plan;
@@ -91,10 +93,10 @@ function render(){
   $('rest').textContent=p.short?'--':dur(p.total);
   $('cols').innerHTML=p.short?`<div id="short">${v.to===v.ld?'Set Takeoff &amp; Landing':'Too short'}</div>`:[[1,p.a,p.r1],[2,p.b,p.r2]].map(([n,s,l])=>
     `<div><div class="lbl">Rest P.${n} <span class="blue">${dur(l)} h</span></div><div class="time">${clock(s)}-${clock(s+l)}</div></div>`).join('');
-  $('strip').innerHTML=p.short?'':[[v.s1,'orange'],[p.r1,'blue'],[v.b1,'purple'],[p.r2,'blue'],[v.b2,'purple'],[v.s2,'orange'],[v.sec,'red']]
+  $('strip').innerHTML=p.short?'':[[p.s1,'orange'],[p.r1,'blue'],[v.b1,'purple'],[p.r2,'blue'],[v.b2,'purple'],[p.s2,'orange'],[v.sec,'red']]
     .filter(x=>x[0]>0).map(([m,c])=>`<i style="flex-grow:${m};background:var(--${c})"></i>`).join('');
   const br=v.b1===v.b2?'2x'+dur(v.b1):dur(v.b1)+'+'+dur(v.b2);
-  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1','1st Serv',dur(v.s1),'o'],['b1','Breaks',br,'p'],['s2','2nd Serv',dur(v.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
+  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1',p.x1?'1st Serv +'+dur(p.x1):'1st Serv',dur(p.short?v.s1:p.s1),'o'],['b1','Breaks',br,'p'],['s2',p.x2?'2nd Serv +'+dur(p.x2):'2nd Serv',dur(p.short?v.s2:p.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
     .map(([k,n,t,c])=>`<button class="${c}" data-k="${k}"><small>${n}</small><b>${t}</b></button>`).join('');
   tick();
 }
