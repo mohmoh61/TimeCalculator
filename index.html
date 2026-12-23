@@ -97,7 +97,7 @@ function render(){
   $('strip').innerHTML=p.short?'':[[p.s1,'orange'],[p.r1,'blue'],[v.b1,'purple'],[p.r2,'blue'],[v.b2,'purple'],[p.s2,'orange'],[v.sec,'red']]
     .filter(x=>x[0]>0).map(([m,c])=>`<i style="flex-grow:${m};background:var(--${c})"></i>`).join('');
   const br=v.b1===v.b2?'2x'+dur(v.b1):dur(v.b1)+'+'+dur(v.b2);
-  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1',p.x1?'1st Serv +'+dur(p.x1):'1st Serv',dur(p.short?v.s1:p.s1),'o'],['b1','Breaks',br,'p'],['s2',p.x2?'2nd Serv +'+dur(p.x2):'2nd Serv',dur(p.short?v.s2:p.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
+  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1',p.x1?'1st Serv +'+dur(p.x1):'1st Serv',dur(p.short?v.s1:p.s1),'o'],['b1','Breaks',br,'p'],['s2',p.x2?'2nd Serv +'+dur(p.x2):'2nd Serv',p.short?dur(v.s2):clock(p.b+p.r2+v.b2)+'-'+clock(p.b+p.r2+v.b2+p.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
     .map(([k,n,t,c])=>`<button class="${c}" data-k="${k}"><small>${n}</small><b>${t}</b></button>`).join('');
   tick();
 }
@@ -148,6 +148,7 @@ render();setInterval(tick,500);
 document.addEventListener('visibilitychange',tick);
 </script>
 <style>
+#btns button[data-k=s2] b{font-size:clamp(13px,4.2vw,18px)!important}
 #bar,.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 #bar button,.panel button{border-radius:12px;padding:12px;font-weight:700}
 .panel{margin-top:14px}
