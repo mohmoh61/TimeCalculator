@@ -1,5 +1,8 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ['history/**', '.github/workflows/build-history.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
