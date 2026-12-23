@@ -59,7 +59,9 @@ header{display:flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(1
 <div id="bar"><button id="save">Save flight</button><button id="history">History</button></div>
 <section id="form" class="panel" hidden>
   <label>Date<input type="date" id="fDate"></label>
-  <label>Crew names (one per line)<textarea id="fCrew" rows="8"></textarea></label>
+  <div class="pair"><label>Flight No.<input id="fNo" autocomplete="off"></label><label>Aircraft<input id="fAc" autocomplete="off"></label></div>
+  <div>Crew names (one per line)</div>
+  <div class="pair crew"><label>1st<textarea id="fCrew" rows="8" dir="auto"></textarea></label><label>2nd<textarea id="fCrew2" rows="8" dir="auto"></textarea></label></div>
   <div class="two"><button id="fCancel">Cancel</button><button id="fOk" class="go">Save</button></div>
 </section>
 <section id="hist" class="panel" hidden><button id="hBack">Back</button><div id="list"></div></section>
@@ -151,6 +153,11 @@ document.addEventListener('visibilitychange',tick);
 .panel .go{background:var(--blue);color:#10151F}
 #hBack{width:100%}
 .item{border:2px solid var(--gray);border-radius:16px;padding:12px;margin-top:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pair>*{min-width:0}
+.crew label,.crew b{display:block;text-align:center}
+.crew textarea{text-align:start}
+.crew p{text-align:start}
 .item p{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
 .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
 .acts .warn{background:var(--red);color:#fff}
@@ -158,6 +165,7 @@ document.addEventListener('visibilitychange',tick);
 <script>
 let flights=[],editing=null;
 try{const s=JSON.parse(localStorage.getItem('timecalc_history'));if(Array.isArray(s))flights=s}catch(e){}
+const FIELDS=[['fNo','no'],['fAc','ac'],['fCrew','crew'],['fCrew2','crew2']];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function store(list){
@@ -171,14 +179,15 @@ function view(name){
 }
 function showForm(f){
   editing=f?f.id:null;
-  $('fDate').value=f?f.date:today();$('fCrew').value=f?f.crew:'';
+  $('fDate').value=f?f.date:today();
+  for(const[id,k]of FIELDS)$(id).value=f&&f[k]||'';
   $('fOk').textContent=f?'Save changes':'Save';
   view('form');
 }
 function showHistory(){
   $('list').innerHTML=flights.length?[...flights].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(f=>{
     const p=calc(f.v);
-    return `<div class="item" data-id="${f.id}"><b class="blue">${esc(f.date)}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)} | Flight ${dur(p.flight)} h | Rest ${p.short?'--':dur(p.total)} h</p><p>${esc(f.crew||'No crew names')}</p><div class="acts"><button data-a="load">Load</button><button data-a="edit">Edit</button><button data-a="del">Delete</button></div></div>`}).join(''):'<p class="item">No saved flights</p>';
+    return `<div class="item" data-id="${f.id}"><b class="blue">${[f.date,f.no,f.ac].filter(Boolean).map(esc).join(' | ')}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)} | Flight ${dur(p.flight)} h | Rest ${p.short?'--':dur(p.total)} h</p><div class="pair crew">${[['1st',f.crew],['2nd',f.crew2]].map(([t,c])=>`<div><b>${t}</b><p dir="auto">${esc(c||'--')}</p></div>`).join('')}</div><div class="acts"><button data-a="load">Load</button><button data-a="edit">Edit</button><button data-a="del">Delete</button></div></div>`}).join(''):'<p class="item">No saved flights</p>';
   view('hist');
 }
 $('save').onclick=()=>{if(!plan.flight){$('save').textContent='Set times first';setTimeout(()=>$('save').textContent='Save flight',1500);return}showForm(null)};
@@ -186,8 +195,9 @@ $('history').onclick=showHistory;
 $('hBack').onclick=()=>view(null);
 $('fCancel').onclick=()=>editing?showHistory():view(null);
 $('fOk').onclick=()=>{
-  const date=$('fDate').value||today(),crew=$('fCrew').value.trim();
-  const list=editing?flights.map(f=>f.id===editing?{...f,date,crew}:f):[...flights,{id:Date.now(),date,crew,v:{...v}}];
+  const data={date:$('fDate').value||today()};
+  for(const[id,k]of FIELDS)data[k]=$(id).value.trim();
+  const list=editing?flights.map(f=>f.id===editing?{...f,...data}:f):[...flights,{id:Date.now(),...data,v:{...v}}];
   if(store(list))showHistory();
 };
 $('list').onclick=e=>{
