@@ -161,7 +161,9 @@ document.addEventListener('visibilitychange',tick);
 .crew textarea{text-align:start}
 .crew p{text-align:start}
 .item p{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
-.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:8px;background:var(--gray);border-radius:10px;padding:9px 10px;margin-top:4px}
+button.item{display:block;width:100%;background:none;text-align:start;font-weight:400}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .acts .warn{background:var(--red);color:#fff}
 </style>
 <script>
@@ -178,6 +180,7 @@ function view(name){
   open(null);
   $('form').hidden=name!=='form';$('hist').hidden=name!=='hist';
   $('main').hidden=$('btns').hidden=$('bar').hidden=!!name;
+  document.querySelector('header').hidden=name==='hist';
 }
 function showForm(f){
   editing=f?f.id:null;
@@ -186,28 +189,49 @@ function showForm(f){
   $('fOk').textContent=f?'Save changes':'Save';
   view('form');
 }
+let shown=null;
+const title=f=>[f.date,f.no,f.ac].filter(Boolean).map(esc).join(' | ');
 function showHistory(){
-  $('list').innerHTML=flights.length?[...flights].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(f=>{
-    const p=calc(f.v);
-    return `<div class="item" data-id="${f.id}"><b class="blue">${[f.date,f.no,f.ac].filter(Boolean).map(esc).join(' | ')}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)} | Flight ${dur(p.flight)} h | Rest ${p.short?'--':dur(p.total)} h</p><div class="pair crew">${[['1st',f.crew],['2nd',f.crew2]].map(([t,c])=>`<div><b>${t}</b><p dir="auto">${esc(c||'--')}</p></div>`).join('')}</div><div class="acts"><button data-a="load">Load</button><button data-a="edit">Edit</button><button data-a="del">Delete</button></div></div>`}).join(''):'<p class="item">No saved flights</p>';
+  shown=null;
+  $('list').innerHTML=flights.length?[...flights].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(f=>
+    `<button class="item" data-id="${f.id}"><b class="blue">${title(f)}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)}</p></button>`).join(''):'<p class="item">No saved flights</p>';
+  view('hist');
+}
+function showDetail(f){
+  shown=f.id;
+  const p=calc(f.v),t=f.v;
+  let rows=[['Takeoff',clock(t.to),'']];
+  if(!p.short){
+    let at=t.to;
+    for(const[name,len,color]of[['1st Serv',p.s1,'orange'],['Rest P.1',p.r1,'blue'],['Break 1',t.b1,'purple'],['Rest P.2',p.r2,'blue'],['Break 2',t.b2,'purple'],['2nd Serv',p.s2,'orange'],['SEC',t.sec,'red']]){
+      rows.push([`${name} (${dur(len)})`,`${clock(at)}-${clock(at+len)}`,color]);at+=len;
+    }
+  }
+  rows.push(['Landing',clock(t.ld),'']);
+  $('list').innerHTML=`<div class="item" data-id="${f.id}"><b class="blue">${title(f)}</b>
+    <p>Flight ${dur(p.flight)} h | Rest ${p.short?'--':dur(p.total)} h</p>
+    ${rows.map(([n,time,c])=>`<div class="row"${c?` style="background:var(--${c});color:#fff"`:''}><span>${n}</span><b>${time}</b></div>`).join('')}
+    <div class="pair crew">${[['1st',f.crew],['2nd',f.crew2]].map(([h,c])=>`<div><b>${h}</b><p dir="auto">${esc(c||'--')}</p></div>`).join('')}</div>
+    <div class="acts"><button data-a="edit">Edit</button><button data-a="del">Delete</button></div></div>`;
   view('hist');
 }
 $('save').onclick=()=>{if(!plan.flight){$('save').textContent='Set times first';setTimeout(()=>$('save').textContent='Save flight',1500);return}showForm(null)};
 $('history').onclick=showHistory;
-$('hBack').onclick=()=>view(null);
-$('fCancel').onclick=()=>editing?showHistory():view(null);
+$('hBack').onclick=()=>shown?showHistory():view(null);
+$('fCancel').onclick=()=>editing?showDetail(flights.find(x=>x.id===editing)):view(null);
 $('fOk').onclick=()=>{
   const data={date:$('fDate').value||today()};
   for(const[id,k]of FIELDS)data[k]=$(id).value.trim();
   const list=editing?flights.map(f=>f.id===editing?{...f,...data}:f):[...flights,{id:Date.now(),...data,v:{...v}}];
-  if(store(list))showHistory();
+  if(store(list))editing?showDetail(flights.find(x=>x.id===editing)):showHistory();
 };
 $('list').onclick=e=>{
+  const card=e.target.closest('.item'),f=card&&flights.find(x=>x.id===+card.dataset.id);
+  if(!f)return;
+  if(!shown)return showDetail(f);
   const b=e.target.closest('button');if(!b)return;
-  const id=+b.closest('.item').dataset.id,f=flights.find(x=>x.id===id);
-  if(b.dataset.a==='load'){v={...DEF,...f.v};save();render();view(null)}
-  else if(b.dataset.a==='edit')showForm(f);
-  else if(b.classList.contains('warn')){if(store(flights.filter(x=>x.id!==id)))showHistory()}
+  if(b.dataset.a==='edit')showForm(f);
+  else if(b.classList.contains('warn')){if(store(flights.filter(x=>x.id!==f.id)))showHistory()}
   else{b.classList.add('warn');b.textContent='Confirm?'}
 };
 </script>
