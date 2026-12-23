@@ -64,7 +64,8 @@ header{display:flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(1
   <div class="pair crew"><label>1st<textarea id="fCrew" rows="8" dir="auto"></textarea></label><label>2nd<textarea id="fCrew2" rows="8" dir="auto"></textarea></label></div>
   <div class="two"><button id="fCancel">Cancel</button><button id="fOk" class="go">Save</button></div>
 </section>
-<section id="hist" class="panel" hidden><button id="hBack">Back</button><div id="list"></div></section>
+<section id="hist" class="panel" hidden><button id="hBack">Back</button><div id="tools"><button id="sort"></button>
+  <label>Search by date<input type="date" id="find"></label><button id="all">Show all</button></div><div id="list"></div></section>
 <section id="pad" hidden><div id="padName"></div><div id="padVal"></div><div id="keys"></div></section>
 </main>
 <script>
@@ -153,7 +154,9 @@ document.addEventListener('visibilitychange',tick);
 .panel label{display:block;font-weight:700;margin-bottom:12px}
 .panel input,.panel textarea{display:block;width:100%;margin-top:6px;padding:10px;font:inherit;font-weight:400;color:var(--text);background:var(--gray);border:0;border-radius:12px}
 .panel .go{background:var(--blue);color:#10151F}
-#hBack{width:100%}
+#hBack,#tools button{width:100%}
+#tools button{margin-top:8px}
+#tools label{margin:10px 0 0}
 .item{border:2px solid var(--gray);border-radius:16px;padding:12px;margin-top:10px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .pair>*{min-width:0}
@@ -189,16 +192,20 @@ function showForm(f){
   $('fOk').textContent=f?'Save changes':'Save';
   view('form');
 }
-let shown=null;
+let shown=null,oldest=false;
 const title=f=>[f.date,f.no,f.ac].filter(Boolean).map(esc).join(' | ');
 function showHistory(){
-  shown=null;
-  $('list').innerHTML=flights.length?[...flights].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).map(f=>
-    `<button class="item" data-id="${f.id}"><b class="blue">${title(f)}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)}</p></button>`).join(''):'<p class="item">No saved flights</p>';
+  shown=null;$('tools').hidden=false;
+  const day=$('find').value;
+  $('sort').textContent=oldest?'Date: oldest first \u2191':'Date: newest first \u2193';
+  $('all').hidden=!day;
+  const found=flights.filter(f=>!day||f.date===day).sort((a,b)=>(oldest?1:-1)*(a.date.localeCompare(b.date)||a.id-b.id));
+  $('list').innerHTML=found.length?found.map(f=>
+    `<button class="item" data-id="${f.id}"><b class="blue">${title(f)}</b><p>${clock(f.v.to)} - ${clock(f.v.ld)}</p></button>`).join(''):`<p class="item">${day?'No flights on this date':'No saved flights'}</p>`;
   view('hist');
 }
 function showDetail(f){
-  shown=f.id;
+  shown=f.id;$('tools').hidden=true;
   const p=calc(f.v),t=f.v;
   let rows=[['Takeoff',clock(t.to),'']];
   if(!p.short){
@@ -216,7 +223,10 @@ function showDetail(f){
   view('hist');
 }
 $('save').onclick=()=>{if(!plan.flight){$('save').textContent='Set times first';setTimeout(()=>$('save').textContent='Save flight',1500);return}showForm(null)};
-$('history').onclick=showHistory;
+$('history').onclick=()=>{$('find').value='';showHistory()};
+$('sort').onclick=()=>{oldest=!oldest;showHistory()};
+$('find').oninput=$('find').onchange=showHistory;
+$('all').onclick=()=>{$('find').value='';showHistory()};
 $('hBack').onclick=()=>shown?showHistory():view(null);
 $('fCancel').onclick=()=>editing?showDetail(flights.find(x=>x.id===editing)):view(null);
 $('fOk').onclick=()=>{
