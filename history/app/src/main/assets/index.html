@@ -68,7 +68,8 @@ button.box{background:none;text-align:start;font-weight:400}
 
 <script>
 const LEGS=[['out','Outbound'],['ret','Return']];
-const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['pax','Passengers','number']];
+const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
+const REG='SU-G';
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -118,20 +119,20 @@ const thumbs=(photos,leg)=>photos.map((p,i)=>`<div><img src="${esc(p)}" alt="">$
 function detail(t){
   shown=t.id;draft=null;
   $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p></div>`+
-    LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}
+    LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
       <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div></div>`).join('');
   show('detail');
 }
 
 /* new / edit */
-const emptyLeg=date=>({date,no:'',type:'',reg:'',pax:'',notes:'',photos:[]});
+const emptyLeg=date=>({date,no:'',type:'',reg:'',paxC:'',paxY:'',notes:'',photos:[]});
 function form(t){
   draft=t?JSON.parse(JSON.stringify(t)):{id:Date.now(),name:'',type:'turn',nights:1,out:emptyLeg(iso(new Date())),ret:emptyLeg(iso(new Date()))};
   dirty=false;
   $('name').value=draft.name;$('type').value=draft.type;$('nights').value=draft.nights||1;
   $('nightsBox').hidden=draft.type!=='layover';
   $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2><div class="two">
-    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type}"${type==='number'?' min="0" inputmode="numeric"':''} autocomplete="off" value="${esc(draft[k][f])}"></label>`).join('')}</div>
+    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type}"${type==='number'?' min="0" inputmode="numeric"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||(f==='reg'?REG:''))}"></label>`).join('')}</div>
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
     <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
@@ -142,6 +143,7 @@ function read(){
   draft.nights=draft.type==='layover'?Math.max(1,parseInt($('nights').value,10)||1):0;
   for(const[k]of LEGS){
     for(const[f]of FIELDS)draft[k][f]=$(k+'_'+f).value.trim();
+    if(draft[k].reg.toUpperCase()===REG)draft[k].reg=''; // prefix only means not filled in
     draft[k].notes=$(k+'_notes').value.trim();
   }
 }
@@ -200,6 +202,8 @@ $('cancel').onclick=()=>{
 };
 
 $('new').onclick=()=>form(null);
+// keep typing after the prefilled letters
+$('legs').addEventListener('focusin',e=>{const i=e.target;if(i.id.endsWith('_reg'))setTimeout(()=>i.setSelectionRange(i.value.length,i.value.length),50)});
 $('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)detail(trips.find(t=>t.id===+b.dataset.id))};
 $('sort').onclick=()=>{oldest=!oldest;home()};
 $('find').oninput=$('find').onchange=home;
@@ -227,7 +231,7 @@ function backupReady(ok){
   say(good?`Backup saved: ${trips.length} flight(s)`:'Backup failed');
 }
 function clean(t){
-  const leg=l=>{const o=emptyLeg('');for(const k of['date','no','type','reg','pax','notes'])o[k]=String(l[k]??'');
+  const leg=l=>{const o=emptyLeg('');for(const k of['date','no','type','reg','paxC','paxY','pax','notes'])o[k]=String(l[k]??'');
     o.photos=(l.photos||[]).filter(p=>String(p).startsWith('data:image/'));return o};
   if(!Number.isFinite(t.id))throw 0;
   return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,out:leg(t.out),ret:leg(t.ret)};
