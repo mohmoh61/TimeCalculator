@@ -69,6 +69,7 @@ header{display:flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(1
 <section id="pad" hidden><div id="padName"></div><div id="padVal"></div><div id="keys"></div></section>
 </main>
 <script>
+const GAP=15; // minutes from takeoff to 1st service; v.s1 includes them
 const DEF={to:0,s1:105,b1:15,b2:15,s2:75,sec:30,ld:0};
 const NAMES={to:'Takeoff',s1:'1st Serv',b1:'Break 1',b2:'Break 2',s2:'2nd Serv',sec:'SEC',ld:'Landing'};
 let v={...DEF},edit=null,buf='',plan;
@@ -94,10 +95,10 @@ function render(){
   $('rest').textContent=p.short?'--':dur(p.total);
   $('cols').innerHTML=p.short?`<div id="short">${v.to===v.ld?'Set Takeoff &amp; Landing':'Too short'}</div>`:[[1,p.a,p.r1],[2,p.b,p.r2]].map(([n,s,l])=>
     `<div><div class="lbl">Rest P.${n} <span class="blue">${dur(l)} h</span></div><div class="time">${clock(s)}-${clock(s+l)}</div></div>`).join('');
-  $('strip').innerHTML=p.short?'':[[p.s1,'orange'],[p.r1,'blue'],[v.b1,'purple'],[p.r2,'blue'],[v.b2,'purple'],[p.s2,'orange'],[v.sec,'red']]
+  $('strip').innerHTML=p.short?'':[[GAP,'gray'],[p.s1-GAP,'orange'],[p.r1,'blue'],[v.b1,'purple'],[p.r2,'blue'],[v.b2,'purple'],[p.s2,'orange'],[v.sec,'red']]
     .filter(x=>x[0]>0).map(([m,c])=>`<i style="flex-grow:${m};background:var(--${c})"></i>`).join('');
   const br=v.b1===v.b2?'2x'+dur(v.b1):dur(v.b1)+'+'+dur(v.b2);
-  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1',p.x1?'1st Serv +'+dur(p.x1):'1st Serv',dur(p.short?v.s1:p.s1),'o'],['b1','Breaks',br,'p'],['s2',p.x2?'2nd Serv +'+dur(p.x2):'2nd Serv',p.short?dur(v.s2):clock(p.b+p.r2+v.b2)+'-'+clock(p.b+p.r2+v.b2+p.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
+  $('btns').innerHTML=[['to','Takeoff',clock(v.to),''],['s1',p.x1?'1st Serv +'+dur(p.x1):'1st Serv',p.short?dur(Math.max(0,v.s1-GAP)):clock(v.to+GAP)+'-'+clock(v.to+p.s1),'o'],['b1','Breaks',br,'p'],['s2',p.x2?'2nd Serv +'+dur(p.x2):'2nd Serv',p.short?dur(v.s2):clock(p.b+p.r2+v.b2)+'-'+clock(p.b+p.r2+v.b2+p.s2),'o'],['sec','SEC',dur(v.sec),'r'],['ld','Landing',clock(v.ld),'']]
     .map(([k,n,t,c])=>`<button class="${c}" data-k="${k}"><small>${n}</small><b>${t}</b></button>`).join('');
   tick();
 }
@@ -138,7 +139,7 @@ $('keys').onclick=e=>{
   if(k==='Del'){buf=buf.slice(0,-1);return showPad()}
   buf+=k;
   if(buf.length<(isClock()?4:3))return showPad();
-  v[edit]=+buf.slice(0,-2)*60+ +buf.slice(-2);
+  v[edit]=+buf.slice(0,-2)*60+ +buf.slice(-2)+(edit==='s1'?GAP:0);
   const next={to:'ld',b1:'b2'}[edit]||null;
   save();render();open(next);
 };
@@ -148,7 +149,7 @@ render();setInterval(tick,500);
 document.addEventListener('visibilitychange',tick);
 </script>
 <style>
-#btns button[data-k=s2] b{font-size:clamp(13px,4.2vw,18px)!important}
+#btns button[data-k=s1] b,#btns button[data-k=s2] b{font-size:clamp(13px,4.2vw,18px)!important}
 #bar,.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 #bar button,.panel button{border-radius:12px;padding:12px;font-weight:700}
 .panel{margin-top:14px}
@@ -210,8 +211,8 @@ function showDetail(f){
   const p=calc(f.v),t=f.v;
   let rows=[['Takeoff',clock(t.to),'']];
   if(!p.short){
-    let at=t.to;
-    for(const[name,len,color]of[['1st Serv',p.s1,'orange'],['Rest P.1',p.r1,'blue'],['Break 1',t.b1,'purple'],['Rest P.2',p.r2,'blue'],['Break 2',t.b2,'purple'],['2nd Serv',p.s2,'orange'],['SEC',t.sec,'red']]){
+    let at=t.to+GAP;
+    for(const[name,len,color]of[['1st Serv',p.s1-GAP,'orange'],['Rest P.1',p.r1,'blue'],['Break 1',t.b1,'purple'],['Rest P.2',p.r2,'blue'],['Break 2',t.b2,'purple'],['2nd Serv',p.s2,'orange'],['SEC',t.sec,'red']]){
       rows.push([`${name} (${dur(len)})`,`${clock(at)}-${clock(at+len)}`,color]);at+=len;
     }
   }
