@@ -136,7 +136,7 @@ function form(t){
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
     <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
-  show('form');
+  mirror();show('form');
 }
 function read(){
   draft.name=$('name').value.trim();draft.type=$('type').value;
@@ -150,6 +150,11 @@ function read(){
 function syncReturn(){
   const out=$('out_date').value;
   if(out)$('ret_date').value=addDays(out,$('type').value==='layover'?Math.max(1,parseInt($('nights').value,10)||1):0);
+}
+// a turnaround flies back on the same aircraft, so the return copies the outbound
+function mirror(){
+  const turn=$('type').value==='turn';
+  for(const f of['type','reg']){const r=$('ret_'+f);r.readOnly=turn;r.style.opacity=turn?.6:1;if(turn)r.value=$('out_'+f).value}
 }
 function shrink(file){return new Promise((res,rej)=>{
   const url=URL.createObjectURL(file),img=new Image();
@@ -165,7 +170,12 @@ function shrink(file){return new Promise((res,rej)=>{
 $('form').oninput=e=>{
   dirty=true;
   const id=e.target.id;
-  if(id==='type'){$('nightsBox').hidden=$('type').value!=='layover';syncReturn()}
+  if(id==='out_type'||id==='out_reg')mirror();
+  else if(id==='type'){
+    const layover=$('type').value==='layover';$('nightsBox').hidden=!layover;syncReturn();
+    if(layover&&$('ret_type').readOnly){$('ret_type').value='';$('ret_reg').value=REG}
+    mirror();
+  }
   else if(id==='nights'||id==='out_date')syncReturn();
   else if(id==='ret_date'&&$('type').value==='layover'&&$('out_date').value){
     const n=daysBetween($('out_date').value,$('ret_date').value);if(n>0)$('nights').value=n;
