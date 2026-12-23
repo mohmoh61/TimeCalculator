@@ -25,7 +25,10 @@ jobs:
           android {
             namespace 'com.timecalc'
             compileSdk 34
-            defaultConfig { applicationId 'com.timecalc'; minSdk 29; targetSdk 34; versionCode 1; versionName '1.0' }
+            defaultConfig { applicationId 'com.timecalc'; minSdk 29; targetSdk 34; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int); versionName '1.1' }
+            signingConfigs { debug { if (rootProject.file('signing.p12').exists()) {
+              storeFile rootProject.file('signing.p12'); storeType 'pkcs12'
+              storePassword 'android'; keyAlias 'key'; keyPassword 'android' } } }
           }
           X
           cat > app/src/main/AndroidManifest.xml <<'X'
@@ -62,10 +65,15 @@ jobs:
             }
           }
           X
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -di > signing.p12; fi
       - run: gradle assembleDebug
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk TimeCalculator.apk
-          gh release create "v${{ github.run_number }}" TimeCalculator.apk --title "Time Calculator" --notes "APK"
+          gh release create "v${{ github.run_number }}" TimeCalculator.apk --title "Time Calculator" --notes "$([ -f signing.p12 ] && echo stable-key || echo temporary-key)"
