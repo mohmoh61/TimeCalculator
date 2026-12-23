@@ -124,6 +124,7 @@ function save(){try{localStorage.setItem('timecalc',JSON.stringify(v))}catch(e){
 $('reset').onclick=()=>{v={...DEF};save();render();open(null)};
 render();setInterval(tick,500);
 document.addEventListener('visibilitychange',tick);
+github.com/mohmoh61/TimeCalculator/edit/main/index.html
 </script>
 </body>
 </html>
