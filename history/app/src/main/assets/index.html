@@ -44,7 +44,7 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 
 <section id="home">
   <button id="new" class="go">+ New flight</button>
-  <button id="months" class="gap">Monthly archive</button>
+  <button id="months" class="gap">Archive</button>
   <button id="sort" class="gap"></button>
   <label class="gap">Search by date<input type="date" id="find"></label>
   <button id="all">Show all</button>
@@ -146,30 +146,37 @@ function home(){
 const kind=t=>t.type==='layover'?`Layover, ${Number(t.nights)||0} night(s)`:'Turnaround';
 const thumbs=(photos,leg)=>photos.map((p,i)=>`<div><img src="${esc(p)}" alt="">${leg?`<button data-leg="${leg}" data-i="${i}" aria-label="Remove">&times;</button>`:''}</div>`).join('');
 
-/* monthly archive, by outbound date */
+/* yearly and monthly archive, by outbound date; period is null, "YYYY" or "YYYY-MM" */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
 let month=null,fromArchive=false;
+const inPeriod=p=>trips.filter(t=>t.out.date.startsWith(p));
+function periods(list,len,name){
+  const count={};
+  for(const t of list){const p=t.out.date.slice(0,len);count[p]=(count[p]||0)+1}
+  return Object.keys(count).sort().reverse().map(p=>`<button class="box" data-month="${esc(p)}"><b>${esc(name(p))}</b><p class="tag">${count[p]} flight(s)</p></button>`).join('');
+}
+function summary(title,mine){
+  let pax=0,late=0;
+  for(const t of mine)for(const[k]of LEGS){
+    for(const f of['paxC','paxY','pax'])pax+=Number(t[k][f])||0;
+    const d=delayOf(t[k]);if(d!=='--'){const[h,m]=d.split(':');late+=h*60+ +m}
+  }
+  const layovers=mine.filter(t=>t.type==='layover');
+  const lines=[['Flights',mine.length],['Turnaround',mine.length-layovers.length],['Layover',layovers.length],
+    ['Layover nights',layovers.reduce((n,t)=>n+(Number(t.nights)||0),0)],['Passengers',pax],
+    ['Total delay',Math.floor(late/60)+':'+String(late%60).padStart(2,'0')],['Reports not sent',mine.filter(t=>!t.report).length]];
+  return `<div class="box"><h2>${esc(title)}</h2>${lines.map(([n,v])=>`<div class="line"><span>${n}</span><b>${v}</b></div>`).join('')}</div>`;
+}
 function archive(){
   shown=null;draft=null;
-  let mine=month?trips.filter(t=>t.out.date.startsWith(month)):[];
+  let mine=month?inPeriod(month):[];
   if(!mine.length)month=null;
-  if(!month){
-    const count={};
-    for(const t of trips){const m=t.out.date.slice(0,7);count[m]=(count[m]||0)+1}
-    $('arch').innerHTML=Object.keys(count).sort().reverse().map(m=>`<button class="box" data-month="${esc(m)}"><b>${esc(monthName(m))}</b><p class="tag">${count[m]} flight(s)</p></button>`).join('')||'<p class="box">No saved flights</p>';
-  }else{
+  if(!month)$('arch').innerHTML=periods(trips,4,y=>y)||'<p class="box">No saved flights</p>';
+  else if(month.length===4)$('arch').innerHTML=summary(month,mine)+periods(mine,7,monthName);
+  else{
     mine.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.id-b.id);
-    let pax=0,late=0;
-    for(const t of mine)for(const[k]of LEGS){
-      for(const f of['paxC','paxY','pax'])pax+=Number(t[k][f])||0;
-      const d=delayOf(t[k]);if(d!=='--'){const[h,m]=d.split(':');late+=h*60+ +m}
-    }
-    const layovers=mine.filter(t=>t.type==='layover');
-    const lines=[['Flights',mine.length],['Turnaround',mine.length-layovers.length],['Layover',layovers.length],
-      ['Layover nights',layovers.reduce((n,t)=>n+(Number(t.nights)||0),0)],['Passengers',pax],
-      ['Total delay',Math.floor(late/60)+':'+String(late%60).padStart(2,'0')],['Reports not sent',mine.filter(t=>!t.report).length]];
-    $('arch').innerHTML=`<div class="box"><h2>${esc(monthName(month))}</h2>${lines.map(([n,v])=>`<div class="line"><span>${n}</span><b>${v}</b></div>`).join('')}</div>`+mine.map(card).join('');
+    $('arch').innerHTML=summary(monthName(month),mine)+mine.map(card).join('');
   }
   show('archive');
 }
@@ -324,7 +331,7 @@ $('cancel').onclick=()=>{
 
 $('new').onclick=()=>{fromArchive=false;form(null)};
 $('months').onclick=()=>{month=null;archive()};
-$('aBack').onclick=()=>{if(month){month=null;archive()}else{fromArchive=false;home()}};
+$('aBack').onclick=()=>{if(month){month=month.length===7?month.slice(0,4):null;archive()}else{fromArchive=false;home()}};
 $('arch').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.month){month=b.dataset.month;archive()}
