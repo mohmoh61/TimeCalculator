@@ -28,6 +28,9 @@ button.box{background:none;text-align:start;font-weight:400}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .photos button{position:absolute;top:2px;right:2px;width:30px;padding:2px;background:#DC2B32}
 #msg{text-align:center;color:#FF9A3D;font-weight:700;min-height:20px;margin-top:8px}
+label.check{display:flex;align-items:center;gap:10px}
+label.check input{width:26px;min-height:26px;margin:0;flex:none}
+.delay{font-weight:700;margin-bottom:10px;color:#FF9A3D}
 #big{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
 #big img{max-width:100%;max-height:100%}
 [hidden]{display:none!important}
@@ -54,6 +57,8 @@ button.box{background:none;text-align:start;font-weight:400}
     <label id="nightsBox">Nights<input type="number" id="nights" min="1" max="60" inputmode="numeric"></label>
   </div>
   <div id="legs"></div>
+  <div class="box"><label class="check"><input type="checkbox" id="report">Report sent to management</label>
+    <label id="reportBox">Report date<input type="date" id="reportDate"></label></div>
   <div class="two gap"><button id="cancel">Cancel</button><button id="ok" class="go">Save</button></div>
 </section>
 
@@ -68,12 +73,23 @@ button.box{background:none;text-align:start;font-weight:400}
 
 <script>
 const LEGS=[['out','Outbound'],['ret','Return']];
-const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
+const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
 const REG='SU-G',PREFIX={reg:REG,no:'MS '};
 // flight number is "MS 910"; the return suggestion is the outbound number + 1
 const tidyNo=v=>v.trim().replace(/^MS\s*/i,'MS ').trim().replace(/^MS$/,'');
 const nextNo=v=>{const m=/^MS (\d+)$/.exec(tidyNo(v));return m?'MS '+String(+m[1]+1).padStart(m[1].length,'0'):PREFIX.no};
 let autoNo=PREFIX.no;
+// 24-hour times typed as 4 digits
+const hhmm=v=>{const d=v.replace(/\D/g,'').slice(0,4);return d.length>2?d.slice(0,2)+':'+d.slice(2):d};
+const isTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+// more than 12 h "late" means it actually left early
+function delayOf(l){
+  if(!isTime(l.std||'')||!isTime(l.atd||''))return'--';
+  const m=v=>+v.slice(0,2)*60+ +v.slice(3);
+  let d=(m(l.atd)-m(l.std)+1440)%1440;if(d>720)d=0;
+  return Math.floor(d/60)+':'+String(d%60).padStart(2,'0');
+}
+const report=t=>t.report?'Report sent'+(t.reportDate?' '+t.reportDate:''):'Report not sent';
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -112,7 +128,7 @@ function home(){
     .sort((a,b)=>(oldest?1:-1)*(a.out.date.localeCompare(b.out.date)||a.id-b.id));
   $('list').innerHTML=found.length?found.map(t=>`<button class="box" data-id="${t.id}">
     <b>${esc(t.name||'Flight')}</b><p>${esc(t.out.date)}${t.ret.date&&t.ret.date!==t.out.date?' &rarr; '+esc(t.ret.date):''}</p>
-    <p>${[t.out.no,t.ret.no].filter(Boolean).map(esc).join(' / ')}</p><p class="tag">${kind(t)}</p></button>`).join('')
+    <p>${[t.out.no,t.ret.no].filter(Boolean).map(esc).join(' / ')}</p><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></button>`).join('')
     :`<p class="box">${day?'No flights on this date':'No saved flights'}</p>`;
   show('home');
 }
@@ -122,29 +138,32 @@ const thumbs=(photos,leg)=>photos.map((p,i)=>`<div><img src="${esc(p)}" alt="">$
 /* full details */
 function detail(t){
   shown=t.id;draft=null;
-  $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p></div>`+
-    LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
+  $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></div>`+
+    LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
       <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div></div>`).join('');
   show('detail');
 }
 
 /* new / edit */
-const emptyLeg=date=>({date,no:'',type:'',reg:'',paxC:'',paxY:'',notes:'',photos:[]});
+const emptyLeg=date=>({date,no:'',std:'',atd:'',type:'',reg:'',paxC:'',paxY:'',notes:'',photos:[]});
 function form(t){
   draft=t?JSON.parse(JSON.stringify(t)):{id:Date.now(),name:'',type:'turn',nights:1,out:emptyLeg(iso(new Date())),ret:emptyLeg(iso(new Date()))};
   dirty=false;
   $('name').value=draft.name;$('type').value=draft.type;$('nights').value=draft.nights||1;
   $('nightsBox').hidden=draft.type!=='layover';
   $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2><div class="two">
-    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type}"${type==='number'?' min="0" inputmode="numeric"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||PREFIX[f]||'')}"></label>`).join('')}</div>
+    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type==='time'?'text':type}"${type==='number'?' min="0" inputmode="numeric"':''}${type==='time'?' inputmode="numeric" maxlength="5" placeholder="HH:MM"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||PREFIX[f]||'')}"></label>`).join('')}</div>
+    <div class="delay">Delay: <span id="${k}_delay">${delayOf(draft[k])}</span></div>
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
     <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
+  $('report').checked=!!draft.report;$('reportDate').value=draft.reportDate||'';$('reportBox').hidden=!draft.report;
   autoNo=nextNo($('out_no').value);mirror();show('form');
 }
 function read(){
   draft.name=$('name').value.trim();draft.type=$('type').value;
   draft.nights=draft.type==='layover'?Math.max(1,parseInt($('nights').value,10)||1):0;
+  draft.report=$('report').checked;draft.reportDate=draft.report?$('reportDate').value:'';
   for(const[k]of LEGS){
     for(const[f]of FIELDS)draft[k][f]=$(k+'_'+f).value.trim();
     if(draft[k].reg.toUpperCase()===REG)draft[k].reg=''; // prefix only means not filled in
@@ -175,7 +194,14 @@ function shrink(file){return new Promise((res,rej)=>{
 $('form').oninput=e=>{
   dirty=true;
   const id=e.target.id;
-  if(id==='out_no'){
+  if(/_(std|atd)$/.test(id)){
+    const k=id.split('_')[0];e.target.value=hhmm(e.target.value);
+    $(k+'_delay').textContent=delayOf({std:$(k+'_std').value,atd:$(k+'_atd').value});
+  }
+  else if(id==='report'){
+    const on=$('report').checked;$('reportBox').hidden=!on;$('reportDate').value=on?$('reportDate').value||iso(new Date()):'';
+  }
+  else if(id==='out_no'){
     const r=$('ret_no'),next=nextNo($('out_no').value);
     if(!tidyNo(r.value)||r.value.trim()===autoNo.trim())r.value=next; // leave a number you typed yourself
     autoNo=next;
@@ -208,6 +234,7 @@ $('ok').onclick=async()=>{
   read();
   if(!draft.out.date)return say('Set the outbound date');
   if(draft.ret.date&&draft.ret.date<draft.out.date)return say('Return date is before outbound');
+  if(LEGS.some(([k])=>['std','atd'].some(f=>draft[k][f]&&!isTime(draft[k][f]))))return say('Enter times as 4 digits, 00:00 to 23:59');
   const t=draft;
   try{await tx('readwrite',s=>s.put(t));await load();detail(trips.find(x=>x.id===t.id))}
   catch(x){say('Could not save. Check phone storage.')}
@@ -251,10 +278,10 @@ function backupReady(ok){
   say(good?`Backup saved: ${trips.length} flight(s)`:'Backup failed');
 }
 function clean(t){
-  const leg=l=>{const o=emptyLeg('');for(const k of['date','no','type','reg','paxC','paxY','pax','notes'])o[k]=String(l[k]??'');
+  const leg=l=>{const o=emptyLeg('');for(const k of['date','no','std','atd','type','reg','paxC','paxY','pax','notes'])o[k]=String(l[k]??'');
     o.photos=(l.photos||[]).filter(p=>String(p).startsWith('data:image/'));return o};
   if(!Number.isFinite(t.id))throw 0;
-  return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,out:leg(t.out),ret:leg(t.ret)};
+  return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,report:!!t.report,reportDate:String(t.reportDate??''),out:leg(t.out),ret:leg(t.ret)};
 }
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
