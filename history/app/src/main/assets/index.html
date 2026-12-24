@@ -69,7 +69,11 @@ button.box{background:none;text-align:start;font-weight:400}
 <script>
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
-const REG='SU-G';
+const REG='SU-G',PREFIX={reg:REG,no:'MS '};
+// flight number is "MS 910"; the return suggestion is the outbound number + 1
+const tidyNo=v=>v.trim().replace(/^MS\s*/i,'MS ').trim().replace(/^MS$/,'');
+const nextNo=v=>{const m=/^MS (\d+)$/.exec(tidyNo(v));return m?'MS '+String(+m[1]+1).padStart(m[1].length,'0'):PREFIX.no};
+let autoNo=PREFIX.no;
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -132,11 +136,11 @@ function form(t){
   $('name').value=draft.name;$('type').value=draft.type;$('nights').value=draft.nights||1;
   $('nightsBox').hidden=draft.type!=='layover';
   $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2><div class="two">
-    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type}"${type==='number'?' min="0" inputmode="numeric"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||(f==='reg'?REG:''))}"></label>`).join('')}</div>
+    ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type}"${type==='number'?' min="0" inputmode="numeric"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||PREFIX[f]||'')}"></label>`).join('')}</div>
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
     <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
-  mirror();show('form');
+  autoNo=nextNo($('out_no').value);mirror();show('form');
 }
 function read(){
   draft.name=$('name').value.trim();draft.type=$('type').value;
@@ -144,6 +148,7 @@ function read(){
   for(const[k]of LEGS){
     for(const[f]of FIELDS)draft[k][f]=$(k+'_'+f).value.trim();
     if(draft[k].reg.toUpperCase()===REG)draft[k].reg=''; // prefix only means not filled in
+    draft[k].no=tidyNo(draft[k].no);
     draft[k].notes=$(k+'_notes').value.trim();
   }
 }
@@ -170,7 +175,12 @@ function shrink(file){return new Promise((res,rej)=>{
 $('form').oninput=e=>{
   dirty=true;
   const id=e.target.id;
-  if(id==='out_type'||id==='out_reg')mirror();
+  if(id==='out_no'){
+    const r=$('ret_no'),next=nextNo($('out_no').value);
+    if(r.value.trim()===autoNo.trim())r.value=next; // leave a number you typed yourself
+    autoNo=next;
+  }
+  else if(id==='out_type'||id==='out_reg')mirror();
   else if(id==='type'){
     const layover=$('type').value==='layover';$('nightsBox').hidden=!layover;syncReturn();
     if(layover&&$('ret_type').readOnly){$('ret_type').value='';$('ret_reg').value=REG}
@@ -213,7 +223,7 @@ $('cancel').onclick=()=>{
 
 $('new').onclick=()=>form(null);
 // keep typing after the prefilled letters
-$('legs').addEventListener('focusin',e=>{const i=e.target;if(i.id.endsWith('_reg'))setTimeout(()=>i.setSelectionRange(i.value.length,i.value.length),50)});
+$('legs').addEventListener('focusin',e=>{const i=e.target;if(/_(reg|no)$/.test(i.id))setTimeout(()=>i.setSelectionRange(i.value.length,i.value.length),50)});
 $('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)detail(trips.find(t=>t.id===+b.dataset.id))};
 $('sort').onclick=()=>{oldest=!oldest;home()};
 $('find').oninput=$('find').onchange=home;
