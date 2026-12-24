@@ -64,6 +64,7 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
     <label>Trip type<select id="type"><option value="turn">Turnaround</option><option value="layover">Layover</option></select></label>
     <label id="nightsBox">Nights<input type="number" id="nights" min="1" max="60" inputmode="numeric"></label>
   </div>
+  <label>Crew count<input type="number" id="crewCount" min="0" inputmode="numeric"></label>
   <div id="legs"></div>
   <div class="box"><label class="check"><input type="checkbox" id="report">Report sent to management</label>
     <label id="reportBox">Report date<input type="date" id="reportDate"></label></div>
@@ -177,7 +178,7 @@ const back=()=>fromArchive?archive():home();
 /* full details */
 function detail(t){
   shown=t.id;draft=null;
-  $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></div>`+
+  $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p><b>Crew count:</b> ${esc(t.crewCount||'--')}</p><p>${esc(report(t))}</p></div>`+
     LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
       <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div>${t[k].rest?'<p><b>Crew rest</b></p>'+restView(t[k],k):''}</div>`).join('');
   show('detail');
@@ -188,7 +189,7 @@ const emptyLeg=date=>({date,no:'',std:'',atd:'',type:'',reg:'',paxC:'',paxY:'',n
 function form(t){
   draft=t?JSON.parse(JSON.stringify(t)):{id:Date.now(),name:'',type:'turn',nights:1,out:emptyLeg(iso(new Date())),ret:emptyLeg(iso(new Date()))};
   dirty=false;
-  $('name').value=draft.name;$('type').value=draft.type;$('nights').value=draft.nights||1;
+  $('name').value=draft.name;$('crewCount').value=draft.crewCount||'';$('type').value=draft.type;$('nights').value=draft.nights||1;
   $('nightsBox').hidden=draft.type!=='layover';
   $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2><div class="two">
     ${FIELDS.map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type==='time'?'text':type}"${type==='number'?' min="0" inputmode="numeric"':''}${type==='time'?' inputmode="numeric" maxlength="5" placeholder="HH:MM"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||PREFIX[f]||'')}"></label>`).join('')}</div>
@@ -202,7 +203,7 @@ function form(t){
   autoNo=nextNo($('out_no').value);mirror();show('form');
 }
 function read(){
-  draft.name=$('name').value.trim();draft.type=$('type').value;
+  draft.name=$('name').value.trim();draft.crewCount=$('crewCount').value.trim();draft.type=$('type').value;
   draft.nights=draft.type==='layover'?Math.max(1,parseInt($('nights').value,10)||1):0;
   draft.report=$('report').checked;draft.reportDate=draft.report?$('reportDate').value:'';
   for(const[k]of LEGS){
@@ -366,7 +367,7 @@ function clean(t){
       crew:String(r.crew??''),crew2:String(r.crew2??''),rows:(Array.isArray(r.rows)?r.rows:[]).map(x=>[String(x[0]),String(x[1])])};
     return o};
   if(!Number.isFinite(t.id))throw 0;
-  return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,report:!!t.report,reportDate:String(t.reportDate??''),out:leg(t.out),ret:leg(t.ret)};
+  return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,report:!!t.report,crewCount:String(t.crewCount??''),reportDate:String(t.reportDate??''),out:leg(t.out),ret:leg(t.ret)};
 }
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
