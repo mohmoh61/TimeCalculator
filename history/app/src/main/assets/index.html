@@ -177,7 +177,7 @@ $('form').oninput=e=>{
   const id=e.target.id;
   if(id==='out_no'){
     const r=$('ret_no'),next=nextNo($('out_no').value);
-    if(r.value.trim()===autoNo.trim())r.value=next; // leave a number you typed yourself
+    if(!tidyNo(r.value)||r.value.trim()===autoNo.trim())r.value=next; // leave a number you typed yourself
     autoNo=next;
   }
   else if(id==='out_type'||id==='out_reg')mirror();
