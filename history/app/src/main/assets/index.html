@@ -44,12 +44,18 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 
 <section id="home">
   <button id="new" class="go">+ New flight</button>
+  <button id="months" class="gap">Monthly archive</button>
   <button id="sort" class="gap"></button>
   <label class="gap">Search by date<input type="date" id="find"></label>
   <button id="all">Show all</button>
   <div id="list"></div>
   <div class="two gap"><button id="backup">Backup</button><button id="restore">Restore</button></div>
   <input type="file" id="file" hidden>
+</section>
+
+<section id="archive" hidden>
+  <button id="aBack">Back</button>
+  <div id="arch"></div>
 </section>
 
 <section id="form" hidden>
@@ -103,7 +109,7 @@ let db,trips=[],draft=null,shown=null,page='home',oldest=false,busy=0,dirty=fals
 const say=t=>{$('msg').textContent=t};
 function show(name){
   page=name;say('');
-  for(const s of['home','form','detail'])$(s).hidden=s!==name;
+  for(const s of['home','archive','form','detail'])$(s).hidden=s!==name;
   $('cancel').textContent='Cancel';$('cancel').classList.remove('warn');
   $('del').textContent='Delete';$('del').classList.remove('warn');
   scrollTo(0,0);
@@ -122,6 +128,9 @@ function tx(mode,work){return new Promise((res,rej)=>{
 async function load(){trips=await tx('readonly',s=>s.getAll())}
 
 /* list */
+const card=t=>`<button class="box" data-id="${t.id}">
+    <b>${esc(t.name||'Flight')}</b><p>${esc(t.out.date)}${t.ret.date&&t.ret.date!==t.out.date?' &rarr; '+esc(t.ret.date):''}</p>
+    <p>${[t.out.no,t.ret.no].filter(Boolean).map(esc).join(' / ')}</p><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></button>`;
 function home(){
   shown=null;draft=null;
   const day=$('find').value;
@@ -129,14 +138,41 @@ function home(){
   $('all').hidden=!day;
   const found=trips.filter(t=>!day||(t.out.date<=day&&day<=(t.ret.date||t.out.date)))
     .sort((a,b)=>(oldest?1:-1)*(a.out.date.localeCompare(b.out.date)||a.id-b.id));
-  $('list').innerHTML=found.length?found.map(t=>`<button class="box" data-id="${t.id}">
-    <b>${esc(t.name||'Flight')}</b><p>${esc(t.out.date)}${t.ret.date&&t.ret.date!==t.out.date?' &rarr; '+esc(t.ret.date):''}</p>
-    <p>${[t.out.no,t.ret.no].filter(Boolean).map(esc).join(' / ')}</p><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></button>`).join('')
+  $('list').innerHTML=found.length?found.map(card).join('')
     :`<p class="box">${day?'No flights on this date':'No saved flights'}</p>`;
   show('home');
 }
 const kind=t=>t.type==='layover'?`Layover, ${Number(t.nights)||0} night(s)`:'Turnaround';
 const thumbs=(photos,leg)=>photos.map((p,i)=>`<div><img src="${esc(p)}" alt="">${leg?`<button data-leg="${leg}" data-i="${i}" aria-label="Remove">&times;</button>`:''}</div>`).join('');
+
+/* monthly archive, by outbound date */
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
+let month=null,fromArchive=false;
+function archive(){
+  shown=null;draft=null;
+  let mine=month?trips.filter(t=>t.out.date.startsWith(month)):[];
+  if(!mine.length)month=null;
+  if(!month){
+    const count={};
+    for(const t of trips){const m=t.out.date.slice(0,7);count[m]=(count[m]||0)+1}
+    $('arch').innerHTML=Object.keys(count).sort().reverse().map(m=>`<button class="box" data-month="${esc(m)}"><b>${esc(monthName(m))}</b><p class="tag">${count[m]} flight(s)</p></button>`).join('')||'<p class="box">No saved flights</p>';
+  }else{
+    mine.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.id-b.id);
+    let pax=0,late=0;
+    for(const t of mine)for(const[k]of LEGS){
+      for(const f of['paxC','paxY','pax'])pax+=Number(t[k][f])||0;
+      const d=delayOf(t[k]);if(d!=='--'){const[h,m]=d.split(':');late+=h*60+ +m}
+    }
+    const layovers=mine.filter(t=>t.type==='layover');
+    const lines=[['Flights',mine.length],['Turnaround',mine.length-layovers.length],['Layover',layovers.length],
+      ['Layover nights',layovers.reduce((n,t)=>n+(Number(t.nights)||0),0)],['Passengers',pax],
+      ['Total delay',Math.floor(late/60)+':'+String(late%60).padStart(2,'0')],['Reports not sent',mine.filter(t=>!t.report).length]];
+    $('arch').innerHTML=`<div class="box"><h2>${esc(monthName(month))}</h2>${lines.map(([n,v])=>`<div class="line"><span>${n}</span><b>${v}</b></div>`).join('')}</div>`+mine.map(card).join('');
+  }
+  show('archive');
+}
+const back=()=>fromArchive?archive():home();
 
 /* full details */
 function detail(t){
@@ -278,25 +314,32 @@ $('ok').onclick=async()=>{
 };
 function leave(){
   const old=trips.find(t=>t.id===draft.id);
-  old?detail(old):home();
+  old?detail(old):back();
 }
 $('cancel').onclick=()=>{
   if(dirty&&!$('cancel').classList.contains('warn')){$('cancel').classList.add('warn');$('cancel').textContent='Discard?';return}
   leave();
 };
 
-$('new').onclick=()=>form(null);
+$('new').onclick=()=>{fromArchive=false;form(null)};
+$('months').onclick=()=>{month=null;archive()};
+$('aBack').onclick=()=>{if(month){month=null;archive()}else{fromArchive=false;home()}};
+$('arch').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.month){month=b.dataset.month;archive()}
+  else{fromArchive=true;detail(trips.find(t=>t.id===+b.dataset.id))}
+};
 // keep typing after the prefilled letters
 $('legs').addEventListener('focusin',e=>{const i=e.target;if(/_(reg|no)$/.test(i.id))setTimeout(()=>i.setSelectionRange(i.value.length,i.value.length),50)});
 $('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)detail(trips.find(t=>t.id===+b.dataset.id))};
 $('sort').onclick=()=>{oldest=!oldest;home()};
 $('find').oninput=$('find').onchange=home;
 $('all').onclick=()=>{$('find').value='';home()};
-$('back').onclick=home;
+$('back').onclick=back;
 $('edit').onclick=()=>form(trips.find(t=>t.id===shown));
 $('del').onclick=async()=>{
   if(!$('del').classList.contains('warn')){$('del').classList.add('warn');$('del').textContent='Confirm?';return}
-  await tx('readwrite',s=>s.delete(shown));await load();home();
+  await tx('readwrite',s=>s.delete(shown));await load();back();
 };
 $('info').onclick=e=>{
   if(e.target.dataset.open)return openRest(trips.find(t=>t.id===shown),e.target.dataset.open,true);
@@ -343,7 +386,8 @@ function goBack(){
   if(resting){closeRest();return true}
   if(!$('big').hidden){$('big').hidden=true;return true}
   if(page==='form'){$('cancel').click();return true}
-  if(page==='detail'){home();return true}
+  if(page==='detail'){back();return true}
+  if(page==='archive'){$('aBack').click();return true}
   return false;
 }
 dbOpen().then(d=>{db=d;return load()}).then(home).catch(()=>say('Storage is not available on this phone'));
