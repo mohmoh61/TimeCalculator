@@ -31,6 +31,8 @@ button.box{background:none;text-align:start;font-weight:400}
 label.check{display:flex;align-items:center;gap:10px}
 label.check input{width:26px;min-height:26px;margin:0;flex:none}
 .delay{font-weight:700;margin-bottom:10px;color:#FF9A3D}
+#rest{position:fixed;inset:0;width:100%;height:100%;border:0;background:#05070B}
+.line{display:flex;justify-content:space-between;gap:8px;background:#263042;border-radius:10px;padding:8px 10px;margin-top:4px}
 #big{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
 #big img{max-width:100%;max-height:100%}
 [hidden]{display:none!important}
@@ -69,6 +71,7 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 </section>
 <div id="msg"></div>
 </main>
+<iframe id="rest" title="Crew rest" hidden></iframe>
 <div id="big" hidden><img alt=""></div>
 
 <script>
@@ -140,7 +143,7 @@ function detail(t){
   shown=t.id;draft=null;
   $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></div>`+
     LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
-      <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div></div>`).join('');
+      <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div>${t[k].rest?'<p><b>Crew rest</b></p>'+restView(t[k],k):''}</div>`).join('');
   show('detail');
 }
 
@@ -156,6 +159,8 @@ function form(t){
     <div class="delay">Delay: <span id="${k}_delay">${delayOf(draft[k])}</span></div>
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
+    <label class="check"><input type="checkbox" data-rest="${k}"${draft[k].rest?' checked':''}>Crew rest</label>
+    <div id="${k}_rest">${restView(draft[k],k)}</div>
     <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
   $('report').checked=!!draft.report;$('reportDate').value=draft.reportDate||'';$('reportBox').hidden=!draft.report;
   autoNo=nextNo($('out_no').value);mirror();show('form');
@@ -180,6 +185,29 @@ function mirror(){
   const turn=$('type').value==='turn';
   for(const f of['type','reg']){const r=$('ret_'+f);r.readOnly=turn;r.style.opacity=turn?.6:1;if(turn)r.value=$('out_'+f).value}
 }
+/* crew rest calculator, saved inside the leg */
+const restView=(l,k)=>l.rest?`${(l.rest.rows||[]).map(([n,t])=>`<div class="line"><span>${esc(n)}</span><b>${esc(t)}</b></div>`).join('')}
+  <div class="pair crew">${[['1st',l.rest.crew],['2nd',l.rest.crew2]].map(([h,c])=>`<div><b>${h}</b><p dir="auto">${esc(c||'--')}</p></div>`).join('')}</div>
+  <button class="go gap" data-open="${k}">Open rest calculator</button><div class="gap"></div>`:'';
+let resting=null; // {trip, leg, saved}
+function openRest(trip,leg,saved){
+  resting={trip,leg,saved};
+  const f=$('rest'),a=trip[leg].atd;
+  f.onload=()=>f.contentWindow.postMessage({type:'load',rest:trip[leg].rest,takeoff:isTime(a||'')?+a.slice(0,2)*60+ +a.slice(3):null},'*');
+  f.src='rest.html';f.hidden=false;
+}
+function closeRest(){
+  const{trip,leg,saved}=resting;resting=null;$('rest').hidden=true;$('rest').onload=null;$('rest').src='about:blank';
+  if(saved)detail(trip);else $(leg+'_rest').innerHTML=restView(trip[leg],leg);
+}
+addEventListener('message',async e=>{
+  if(!resting||e.source!==$('rest').contentWindow)return;
+  if(e.data.type==='close')return closeRest();
+  const{trip,leg,saved}=resting;
+  if(JSON.stringify(trip[leg].rest)===JSON.stringify(e.data.data))return;
+  trip[leg].rest=e.data.data;
+  if(saved){try{await tx('readwrite',s=>s.put(trip))}catch(x){say('Could not save. Check phone storage.')}}else dirty=true;
+});
 function shrink(file){return new Promise((res,rej)=>{
   const url=URL.createObjectURL(file),img=new Image();
   img.onload=()=>{
@@ -218,6 +246,13 @@ $('form').oninput=e=>{
   }
 };
 $('form').onchange=async e=>{
+  const r=e.target.dataset.rest;
+  if(r){
+    const l=draft[r];dirty=true;read();
+    if(e.target.checked){l.rest=l.keptRest||{v:null,crew:'',crew2:'',rows:[]};openRest(draft,r,false)}
+    else{l.keptRest=l.rest;l.rest=null}
+    $(r+'_rest').innerHTML=restView(l,r);return;
+  }
   const k=e.target.dataset.pick;if(!k)return;
   const files=[...e.target.files],target=draft;e.target.value='';
   busy++;$('ok').disabled=true;say('Adding photos...');let failed=0;
@@ -227,6 +262,7 @@ $('form').onchange=async e=>{
 };
 $('legs').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open){read();return openRest(draft,b.dataset.open,false)}
   if(b.dataset.add)return $(b.dataset.add+'_pick').click();
   const k=b.dataset.leg;draft[k].photos.splice(+b.dataset.i,1);dirty=true;$(k+'_photos').innerHTML=thumbs(draft[k].photos,k);
 };
@@ -236,6 +272,7 @@ $('ok').onclick=async()=>{
   if(draft.ret.date&&draft.ret.date<draft.out.date)return say('Return date is before outbound');
   if(LEGS.some(([k])=>['std','atd'].some(f=>draft[k][f]&&!isTime(draft[k][f]))))return say('Enter times as 4 digits, 00:00 to 23:59');
   const t=draft;
+  for(const[k]of LEGS)delete t[k].keptRest;
   try{await tx('readwrite',s=>s.put(t));await load();detail(trips.find(x=>x.id===t.id))}
   catch(x){say('Could not save. Check phone storage.')}
 };
@@ -261,7 +298,9 @@ $('del').onclick=async()=>{
   if(!$('del').classList.contains('warn')){$('del').classList.add('warn');$('del').textContent='Confirm?';return}
   await tx('readwrite',s=>s.delete(shown));await load();home();
 };
-$('info').onclick=e=>{if(e.target.tagName==='IMG'){$('big').firstChild.src=e.target.src;$('big').hidden=false}};
+$('info').onclick=e=>{
+  if(e.target.dataset.open)return openRest(trips.find(t=>t.id===shown),e.target.dataset.open,true);
+  if(e.target.tagName==='IMG'){$('big').firstChild.src=e.target.src;$('big').hidden=false}};
 $('big').onclick=()=>{$('big').hidden=true};
 
 /* backup: one header line, then one flight per line */
@@ -279,7 +318,10 @@ function backupReady(ok){
 }
 function clean(t){
   const leg=l=>{const o=emptyLeg('');for(const k of['date','no','std','atd','type','reg','paxC','paxY','pax','notes'])o[k]=String(l[k]??'');
-    o.photos=(l.photos||[]).filter(p=>String(p).startsWith('data:image/'));return o};
+    o.photos=(l.photos||[]).filter(p=>String(p).startsWith('data:image/'));const r=l.rest;
+    if(r)o.rest={v:r.v?Object.fromEntries(Object.entries(r.v).filter(([,n])=>Number.isInteger(n)&&n>=0&&n<1440)):null,
+      crew:String(r.crew??''),crew2:String(r.crew2??''),rows:(Array.isArray(r.rows)?r.rows:[]).map(x=>[String(x[0]),String(x[1])])};
+    return o};
   if(!Number.isFinite(t.id))throw 0;
   return{id:t.id,name:String(t.name??''),type:t.type==='layover'?'layover':'turn',nights:Number(t.nights)||0,report:!!t.report,reportDate:String(t.reportDate??''),out:leg(t.out),ret:leg(t.ret)};
 }
@@ -298,6 +340,7 @@ $('file').onchange=async()=>{
 
 /* phone back button; true means handled here */
 function goBack(){
+  if(resting){closeRest();return true}
   if(!$('big').hidden){$('big').hidden=true;return true}
   if(page==='form'){$('cancel').click();return true}
   if(page==='detail'){home();return true}
