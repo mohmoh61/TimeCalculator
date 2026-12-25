@@ -54,6 +54,10 @@ h1{padding:0 70px}
 #splash span{display:block;margin-top:8px;font-size:15px}
 .search{align-items:end}
 .search input{height:44px;min-width:0}
+#roster{position:fixed;inset:0;z-index:55;background:#05070B;padding:24px 12px;overflow:auto}
+#roster>div{max-width:560px;margin:auto}
+#rosterText{font-family:monospace;font-size:11px}
+#rosterNote{margin-top:10px;text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -98,22 +102,30 @@ h1{padding:0 70px}
 </section>
 <div id="msg"></div>
 </main>
+<div id="roster" hidden><div>
+  <h2>Import roster</h2>
+  <label>Paste your roster here<textarea id="rosterText" rows="12" dir="ltr" wrap="off"></textarea></label>
+  <div class="two"><button id="rosterClose">Close</button><button id="rosterGo" class="go">Import</button></div>
+  <p id="rosterNote" class="tag"></p>
+</div></div>
 <div id="menu" hidden><div>
   <h2>Settings</h2>
   <button id="lang" data-keep></button>
   <button id="backup">Backup</button>
   <button id="restore">Restore</button>
+  <button id="rosterOpen">Import roster</button>
   <button id="menuClose" class="go">Close</button>
 </div></div>
 <iframe id="rest" title="Crew rest" hidden></iframe>
 <div id="big" hidden><img alt=""></div>
 
 <script src="i18n.js"></script>
+<script src="roster.js"></script>
 <script>
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
 // settings: backup and restore are off while a flight is being edited
-document.getElementById('gear').onclick=()=>{for(const id of['backup','restore'])$(id).hidden=page==='form';$('menu').hidden=false};
+document.getElementById('gear').onclick=()=>{for(const id of['backup','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false};
 document.getElementById('menu').onclick=e=>{if(e.target.id==='menu'||(e.target.tagName==='BUTTON'&&e.target.id!=='lang'))$('menu').hidden=true};
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
@@ -430,8 +442,25 @@ $('file').onchange=async()=>{
   $('file').value='';
 };
 
+/* roster import */
+$('rosterOpen').onclick=()=>{$('rosterText').value='';$('rosterNote').textContent='';$('roster').hidden=false};
+$('rosterClose').onclick=()=>{$('roster').hidden=true};
+$('rosterGo').onclick=async()=>{
+  const{days,unread}=parseRoster($('rosterText').value);
+  if(!days.length){$('rosterNote').textContent='No flights found in this text';return}
+  $('rosterGo').disabled=true;
+  try{
+    const r=rosterTrips(days,trips);
+    await tx('readwrite',s=>{r.put.forEach(t=>s.put(t))});
+    await load();$('roster').hidden=true;home();
+    say(`Added ${r.added}, updated ${r.filled}, already saved ${r.skipped}, not read ${unread}`);
+  }catch(x){$('rosterNote').textContent='Could not save. Check phone storage.';await load()}
+  $('rosterGo').disabled=false;
+};
+
 /* phone back button; true means handled here */
 function goBack(){
+  if(!$('roster').hidden){$('roster').hidden=true;return true}
   if(!$('menu').hidden){$('menu').hidden=true;return true}
   if(resting){closeRest();return true}
   if(!$('big').hidden){$('big').hidden=true;return true}

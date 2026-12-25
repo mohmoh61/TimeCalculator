@@ -1,7 +1,7 @@
 /* English / Arabic. The app is written in English; this translates what is shown, never what you typed. */
 (()=>{
 const AR={
-'+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Settings':'الإعدادات','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
+'+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Settings':'الإعدادات','Import roster':'استيراد الجدول','Paste your roster here':'الزق الجدول هنا','Import':'استيراد','No flights found in this text':'لم يتم العثور على رحلات في النص','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
 'Search by date':'بحث بالتاريخ','Clear search':'مسح البحث','Search by destination':'بحث بالوجهة','No matching flights':'لا توجد رحلات مطابقة','No flights this month':'لا توجد رحلات هذا الشهر','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
 'Trip name':'اسم الرحلة','Trip type':'نوع الرحلة','Turnaround':'ذهاب وعودة','Layover':'مبيت','Nights':'عدد الليالي','Crew count':'عدد الطاقم',
 'Report sent to management':'تم إرسال التقرير للإدارة','Report date':'تاريخ التقرير','Cancel':'إلغاء','Save':'حفظ','Edit':'تعديل','Delete':'مسح',
@@ -30,6 +30,7 @@ const RULES=[
   [/^Backup saved: (\d+) flight\(s\)$/,m=>'تم حفظ '+m[1]+' رحلة'],
   [/^(\d+) photo\(s\) could not be added$/,m=>'تعذر إضافة '+m[1]+' صورة'],
   [/^(.+):$/,m=>one(m[1])+':'],
+  [/^Added (\d+), updated (\d+), already saved (\d+), not read (\d+)$/,m=>`تمت إضافة ${m[1]}، تحديث ${m[2]}، محفوظة من قبل ${m[3]}، لم تُقرأ ${m[4]}`],
   [/^Delay: (.*)$/,m=>'التأخير: '+m[1]],
   [/^(\d{4}-\d\d-\d\d)$/,m=>'\u200E'+m[1]],
   [/^(\d+:\d\d) h$/,m=>m[1]+' س'],
