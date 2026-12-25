@@ -60,6 +60,10 @@ header{display:flex;align-items:center;gap:6px;font-weight:700;font-size:clamp(1
 <button id="done">Done</button>
 <section id="pad" hidden><div id="padName"></div><div id="padVal"></div><div id="keys"></div></section>
 </main>
+<style>
+[dir=rtl] #keys,[dir=rtl] #strip,#padVal,.time{direction:ltr}
+</style>
+<script src="i18n.js"></script>
 <script>
 const GAP=15; // minutes from takeoff to 1st service; v.s1 includes them
 const DEF={to:0,s1:105,b1:15,b2:15,s2:75,sec:30,ld:0};

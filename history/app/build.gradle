@@ -4,7 +4,7 @@ android {
   compileSdk 34
   defaultConfig {
     applicationId 'com.flighthistory'; minSdk 29; targetSdk 34
-    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int); versionName '1.10'
+    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int); versionName '1.11'
   }
   signingConfigs { debug {
     storeFile rootProject.file('signing.p12'); storeType 'pkcs12'

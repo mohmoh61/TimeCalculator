@@ -36,12 +36,23 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 .line{display:flex;justify-content:space-between;gap:8px;background:#263042;border-radius:10px;padding:8px 10px;margin-top:4px}
 #big{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
 #big img{max-width:100%;max-height:100%}
+[dir=rtl] input:not(#name){direction:ltr;text-align:right}
+.box p,.line b{unicode-bidi:plaintext}
+main{position:relative}
+#lang{position:absolute;top:8px;right:12px;width:auto;padding:6px 12px;font-size:13px}
+h1{padding:0 70px}
+#splash{position:fixed;inset:0;z-index:200;background:#05070B url("bg.jpg") center/cover no-repeat;text-align:center;text-shadow:0 2px 12px #000,0 0 4px #000}
+#splash div{position:absolute;left:0;right:0;top:36%;direction:ltr}
+#splash b{display:block;font-size:clamp(30px,10vw,52px);letter-spacing:2px}
+#splash span{display:block;margin-top:8px;font-size:15px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="splash" data-keep><div><b>FLIGHT HISTORY</b><span>Design by Mohsen Hanafy</span></div></div>
 <main>
-<h1>Flight History</h1>
+<button id="lang" data-keep></button>
+<h1 data-keep>Flight History</h1>
 
 <section id="home">
   <button id="new" class="go">+ New flight</button>
@@ -82,7 +93,10 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 <iframe id="rest" title="Crew rest" hidden></iframe>
 <div id="big" hidden><img alt=""></div>
 
+<script src="i18n.js"></script>
 <script>
+setTimeout(()=>document.getElementById('splash').remove(),2000);
+document.getElementById('lang').onclick=toggleLang;
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
 const REG='SU-G',PREFIX={reg:REG,no:'MS '};
@@ -150,7 +164,7 @@ const thumbs=(photos,leg)=>photos.map((p,i)=>`<div><img src="${esc(p)}" alt="">$
 /* yearly and monthly archive, by outbound date; period is null, "YYYY" or "YYYY-MM" */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const monthName=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
-let month=null,fromArchive=false;
+let month=null,fromArchive=false,unsent=false;
 const inPeriod=p=>trips.filter(t=>t.out.date.startsWith(p));
 function periods(list,len,name){
   const count={};
@@ -158,22 +172,21 @@ function periods(list,len,name){
   return Object.keys(count).sort().reverse().map(p=>`<button class="box" data-month="${esc(p)}"><b>${esc(name(p))}</b><p class="tag">${count[p]} flight(s)</p></button>`).join('');
 }
 function summary(title,mine){
-  let pax=0,late=0;
-  for(const t of mine)for(const[k]of LEGS){
-    for(const f of['paxC','paxY','pax'])pax+=Number(t[k][f])||0;
-    const d=delayOf(t[k]);if(d!=='--'){const[h,m]=d.split(':');late+=h*60+ +m}
-  }
   const layovers=mine.filter(t=>t.type==='layover');
   const lines=[['Flights',mine.length],['Turnaround',mine.length-layovers.length],['Layover',layovers.length],
-    ['Layover nights',layovers.reduce((n,t)=>n+(Number(t.nights)||0),0)],['Passengers',pax],
-    ['Total delay',Math.floor(late/60)+':'+String(late%60).padStart(2,'0')],['Reports not sent',mine.filter(t=>!t.report).length]];
-  return `<div class="box"><h2>${esc(title)}</h2>${lines.map(([n,v])=>`<div class="line"><span>${n}</span><b>${v}</b></div>`).join('')}</div>`;
+    ['Layover nights',layovers.reduce((n,t)=>n+(Number(t.nights)||0),0)]];
+  const missing=mine.filter(t=>!t.report).length;
+  return `<div class="box"><h2>${esc(title)}</h2>${lines.map(([n,v])=>`<div class="line"><span>${n}</span><b>${v}</b></div>`).join('')}<button class="go gap" data-unsent="1"${missing?'':' disabled'}><span>Reports not sent</span> <b>${missing}</b></button></div>`;
 }
 function archive(){
   shown=null;draft=null;
   let mine=month?inPeriod(month):[];
   if(!mine.length)month=null;
-  if(!month)$('arch').innerHTML=periods(trips,4,y=>y)||'<p class="box">No saved flights</p>';
+  const missing=month&&unsent?mine.filter(t=>!t.report):[];
+  if(!missing.length)unsent=false;
+  if(unsent)$('arch').innerHTML=`<div class="box"><h2>Reports not sent - ${esc(month.length===4?month:monthName(month))}</h2></div>`+
+    missing.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.id-b.id).map(card).join('');
+  else if(!month)$('arch').innerHTML=periods(trips,4,y=>y)||'<p class="box">No saved flights</p>';
   else if(month.length===4)$('arch').innerHTML=summary(month,mine)+periods(mine,7,monthName);
   else{
     mine.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.id-b.id);
@@ -331,11 +344,12 @@ $('cancel').onclick=()=>{
 };
 
 $('new').onclick=()=>{fromArchive=false;form(null)};
-$('months').onclick=()=>{month=null;archive()};
-$('aBack').onclick=()=>{if(month){month=month.length===7?month.slice(0,4):null;archive()}else{fromArchive=false;home()}};
+$('months').onclick=()=>{month=null;unsent=false;archive()};
+$('aBack').onclick=()=>{if(unsent){unsent=false;archive()}else if(month){month=month.length===7?month.slice(0,4):null;archive()}else{fromArchive=false;home()}};
 $('arch').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.month){month=b.dataset.month;archive()}
+  if(b.dataset.unsent){unsent=true;archive()}
+  else if(b.dataset.month){month=b.dataset.month;archive()}
   else{fromArchive=true;detail(trips.find(t=>t.id===+b.dataset.id))}
 };
 // keep typing after the prefilled letters
