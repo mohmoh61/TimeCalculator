@@ -2,7 +2,7 @@
 (()=>{
 const AR={
 '+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Settings':'الإعدادات','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
-'Search by date':'بحث بالتاريخ','Clear search':'مسح البحث','Search by trip name':'بحث باسم الرحلة','No matching flights':'لا توجد رحلات مطابقة','No flights this month':'لا توجد رحلات هذا الشهر','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
+'Search by date':'بحث بالتاريخ','Clear search':'مسح البحث','Search by destination':'بحث بالوجهة','No matching flights':'لا توجد رحلات مطابقة','No flights this month':'لا توجد رحلات هذا الشهر','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
 'Trip name':'اسم الرحلة','Trip type':'نوع الرحلة','Turnaround':'ذهاب وعودة','Layover':'مبيت','Nights':'عدد الليالي','Crew count':'عدد الطاقم',
 'Report sent to management':'تم إرسال التقرير للإدارة','Report date':'تاريخ التقرير','Cancel':'إلغاء','Save':'حفظ','Edit':'تعديل','Delete':'مسح',
 'Discard?':'تجاهل التعديل؟','Confirm?':'تأكيد المسح؟','Outbound':'الذهاب','Return':'العودة','Date':'التاريخ','Flight No.':'رقم الرحلة',

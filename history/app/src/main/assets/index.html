@@ -52,6 +52,8 @@ h1{padding:0 70px}
 #splash div{position:absolute;left:0;right:0;top:36%;direction:ltr}
 #splash b{display:block;font-size:clamp(30px,10vw,52px);letter-spacing:2px}
 #splash span{display:block;margin-top:8px;font-size:15px}
+.search{align-items:end}
+.search input{height:44px;min-width:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -65,8 +67,7 @@ h1{padding:0 70px}
   <button id="new" class="go">+ New flight</button>
   <button id="months" class="gap">Archive</button>
   <button id="sort" class="gap"></button>
-  <label class="gap">Search by trip name<input id="findName" autocomplete="off"></label>
-  <label>Search by date<input type="date" id="find"></label>
+  <div class="two gap search"><label>Search by date<input type="date" id="find"></label><label>Search by destination<input id="findName" autocomplete="off"></label></div>
   <button id="all">Clear search</button>
   <div id="list"></div>
   <input type="file" id="file" hidden>
