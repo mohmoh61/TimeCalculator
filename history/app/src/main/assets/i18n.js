@@ -1,7 +1,7 @@
 /* English / Arabic. The app is written in English; this translates what is shown, never what you typed. */
 (()=>{
 const AR={
-'+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
+'+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Settings':'الإعدادات','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
 'Search by date':'بحث بالتاريخ','Show all':'عرض الكل','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
 'Trip name':'اسم الرحلة','Trip type':'نوع الرحلة','Turnaround':'ذهاب وعودة','Layover':'مبيت','Nights':'عدد الليالي','Crew count':'عدد الطاقم',
 'Report sent to management':'تم إرسال التقرير للإدارة','Report date':'تاريخ التقرير','Cancel':'إلغاء','Save':'حفظ','Edit':'تعديل','Delete':'مسح',

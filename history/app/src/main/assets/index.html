@@ -28,7 +28,8 @@ button.box{background:rgba(16,21,31,.82);text-align:start;font-weight:400}
 .photos div{position:relative}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .photos button{position:absolute;top:2px;right:2px;width:30px;padding:2px;background:#DC2B32}
-#msg{text-align:center;color:#FF9A3D;font-weight:700;min-height:20px;margin-top:8px}
+#msg{position:fixed;left:16px;right:16px;bottom:24px;z-index:60;pointer-events:none;text-align:center;color:#FF9A3D;font-weight:700;background:#10151F;border:2px solid #263042;border-radius:12px;padding:10px}
+#msg:empty{display:none}
 label.check{display:flex;align-items:center;gap:10px}
 label.check input{width:26px;min-height:26px;margin:0;flex:none}
 .delay{font-weight:700;margin-bottom:10px;color:#FF9A3D}
@@ -39,7 +40,13 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 [dir=rtl] input:not(#name){direction:ltr;text-align:right}
 .box p,.line b{unicode-bidi:plaintext}
 main{position:relative}
-#lang{position:absolute;top:8px;right:12px;width:auto;padding:6px 12px;font-size:13px}
+#gear{position:absolute;top:6px;left:12px;width:auto;padding:4px 11px;font-size:20px}
+#menu{position:fixed;inset:0;z-index:50;background:rgba(5,7,11,.7);padding:64px 16px}
+#menu div{max-width:320px;background:#10151F;border:2px solid #263042;border-radius:16px;padding:12px;margin:0 auto 0 0}
+[dir=rtl] #menu div{margin:0 0 0 auto;margin-right:auto;margin-left:0}
+#menu button{margin-top:8px}
+#menu{direction:ltr}
+[dir=rtl] #menu div{direction:rtl;margin:0 auto 0 0}
 h1{padding:0 70px}
 #splash{position:fixed;inset:0;z-index:200;background:#05070B url("bg.jpg") center/cover no-repeat;text-align:center;text-shadow:0 2px 12px #000,0 0 4px #000}
 #splash div{position:absolute;left:0;right:0;top:36%;direction:ltr}
@@ -51,7 +58,7 @@ h1{padding:0 70px}
 <body>
 <div id="splash" data-keep><div><b>FLIGHT HISTORY</b><span>Design by Mohsen Hanafy</span></div></div>
 <main>
-<button id="lang" data-keep></button>
+<button id="gear" aria-label="Settings">&#9881;</button>
 <h1 data-keep>Flight History</h1>
 
 <section id="home">
@@ -61,7 +68,6 @@ h1{padding:0 70px}
   <label class="gap">Search by date<input type="date" id="find"></label>
   <button id="all">Show all</button>
   <div id="list"></div>
-  <div class="two gap"><button id="backup">Backup</button><button id="restore">Restore</button></div>
   <input type="file" id="file" hidden>
 </section>
 
@@ -90,6 +96,13 @@ h1{padding:0 70px}
 </section>
 <div id="msg"></div>
 </main>
+<div id="menu" hidden><div>
+  <h2>Settings</h2>
+  <button id="lang" data-keep></button>
+  <button id="backup">Backup</button>
+  <button id="restore">Restore</button>
+  <button id="menuClose" class="go">Close</button>
+</div></div>
 <iframe id="rest" title="Crew rest" hidden></iframe>
 <div id="big" hidden><img alt=""></div>
 
@@ -97,6 +110,9 @@ h1{padding:0 70px}
 <script>
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
+// settings: backup and restore are off while a flight is being edited
+document.getElementById('gear').onclick=()=>{for(const id of['backup','restore'])$(id).hidden=page==='form';$('menu').hidden=false};
+document.getElementById('menu').onclick=e=>{if(e.target.id==='menu'||(e.target.tagName==='BUTTON'&&e.target.id!=='lang'))$('menu').hidden=true};
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
 const REG='SU-G',PREFIX={reg:REG,no:'MS '};
@@ -122,7 +138,8 @@ const addDays=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*864e5).toISOString().
 const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 let db,trips=[],draft=null,shown=null,page='home',oldest=false,busy=0,dirty=false;
 
-const say=t=>{$('msg').textContent=t};
+let sayTimer;
+const say=t=>{clearTimeout(sayTimer);$('msg').textContent=t;if(t&&t!=='Adding photos...')sayTimer=setTimeout(()=>{$('msg').textContent=''},5000)};
 function show(name){
   page=name;say('');
   for(const s of['home','archive','form','detail'])$(s).hidden=s!==name;
@@ -406,6 +423,7 @@ $('file').onchange=async()=>{
 
 /* phone back button; true means handled here */
 function goBack(){
+  if(!$('menu').hidden){$('menu').hidden=true;return true}
   if(resting){closeRest();return true}
   if(!$('big').hidden){$('big').hidden=true;return true}
   if(page==='form'){$('cancel').click();return true}
