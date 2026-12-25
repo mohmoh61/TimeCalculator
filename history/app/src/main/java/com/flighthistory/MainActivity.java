@@ -99,14 +99,7 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface public boolean sharePhoto(String base64) {
       if (!Photos.prepareShare(MainActivity.this, base64)) return false;
-      runOnUiThread(() -> {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("image/jpeg");
-        send.putExtra(Intent.EXTRA_STREAM, ShareProvider.PHOTO);
-        send.setClipData(ClipData.newRawUri("", ShareProvider.PHOTO));
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(send, null));
-      });
+      runOnUiThread(() -> share("image/jpeg", ShareProvider.PHOTO));
       return true;
     }
 
@@ -122,9 +115,9 @@ public class MainActivity extends Activity {
     }
 
     /* The backup is built in the cache first, then replaces the chosen file. */
-    @JavascriptInterface public void startBackup(final String name, final boolean choose) {
+    @JavascriptInterface public void startBackup(final String name) {
       runOnUiThread(() -> {
-        if (!choose && backupFile() != null) {
+        if (backupFile() != null) {
           web.evaluateJavascript("backupReady(" + openDraft() + ")", null);
           return;
         }
@@ -138,6 +131,29 @@ public class MainActivity extends Activity {
           web.evaluateJavascript("backupReady(false)", null);
         }
       });
+    }
+
+    /* "Send backup": build the file in the cache, then open the share list. */
+    @JavascriptInterface public boolean startSend() {
+      try {
+        backup = new FileOutputStream(ShareProvider.outgoing(MainActivity.this));
+        return true;
+      } catch (IOException e) {
+        return false;
+      }
+    }
+
+    @JavascriptInterface public boolean finishSend() {
+      if (backup == null) return false;
+      try {
+        backup.close();
+      } catch (IOException e) {
+        return false;
+      } finally {
+        backup = null;
+      }
+      runOnUiThread(() -> share("text/plain", ShareProvider.BACKUP));
+      return true;
     }
 
     @JavascriptInterface public boolean write(String chunk) {
@@ -171,6 +187,15 @@ public class MainActivity extends Activity {
         draft().delete();
       }
     }
+  }
+
+  private void share(String type, Uri uri) {
+    Intent send = new Intent(Intent.ACTION_SEND);
+    send.setType(type);
+    send.putExtra(Intent.EXTRA_STREAM, uri);
+    send.setClipData(ClipData.newRawUri("", uri));
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    startActivity(Intent.createChooser(send, null));
   }
 
   private SharedPreferences prefs() {
