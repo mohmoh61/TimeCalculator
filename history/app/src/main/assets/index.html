@@ -114,6 +114,8 @@ h1{padding:0 70px}
   <button id="backup">Backup</button>
   <button id="restore">Restore</button>
   <button id="rosterOpen">Import roster</button>
+  <button id="testAlarm">Test alarm</button>
+  <p id="nextAlarm" class="tag"></p>
   <button id="menuClose" class="go">Close</button>
 </div></div>
 <iframe id="rest" title="Crew rest" hidden></iframe>
@@ -170,9 +172,20 @@ function dbOpen(){return new Promise((res,rej)=>{
 })}
 function tx(mode,work){return new Promise((res,rej)=>{
   const t=db.transaction('trips',mode),out=work(t.objectStore('trips'));
-  t.oncomplete=()=>res(out&&out.result);t.onerror=t.onabort=()=>rej(t.error);
+  t.oncomplete=()=>{res(out&&out.result);if(mode==='readwrite')syncAlarms()};t.onerror=t.onabort=()=>rej(t.error);
 })}
 async function load(){trips=await tx('readonly',s=>s.getAll())}
+
+/* the phone rings 3:40 before each departure from Cairo */
+async function syncAlarms(){
+  if(!window.Native||!Native.alarms)return;
+  const list=(await tx('readonly',s=>s.getAll())).filter(t=>t.out.date&&t.out.std&&!t.out.atd)
+    .sort((a,b)=>(a.out.date+a.out.std).localeCompare(b.out.date+b.out.std))
+    .map(t=>({date:t.out.date,std:t.out.std,no:t.out.no,name:t.name}))
+    .filter(f=>Date.parse(f.date)>Date.now()-2*864e5);
+  const next=Native.alarms(JSON.stringify(list));
+  $('nextAlarm').textContent=next?'Next alarm: '+next:'No upcoming alarm';
+}
 
 /* list */
 const card=t=>`<button class="box" data-id="${t.id}">
@@ -442,6 +455,10 @@ $('file').onchange=async()=>{
   $('file').value='';
 };
 
+$('testAlarm').onclick=()=>{
+  if(window.Native&&Native.testAlarm){Native.testAlarm();say('Alarm in 10 seconds')}
+};
+
 /* roster import */
 $('rosterOpen').onclick=()=>{$('rosterText').value='';$('rosterNote').textContent='';$('roster').hidden=false};
 $('rosterClose').onclick=()=>{$('roster').hidden=true};
@@ -469,7 +486,7 @@ function goBack(){
   if(page==='archive'){$('aBack').click();return true}
   return false;
 }
-dbOpen().then(d=>{db=d;return load()}).then(home).catch(()=>say('Storage is not available on this phone'));
+dbOpen().then(d=>{db=d;return load()}).then(()=>{home();return syncAlarms()}).catch(()=>say('Storage is not available on this phone'));
 </script>
 </body>
 </html>

@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -51,7 +53,25 @@ public class MainActivity extends Activity {
     setContentView(web);
   }
 
+  private void askToNotify() {
+    if (Build.VERSION.SDK_INT >= 33
+        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 3);
+    }
+  }
+
   private class Bridge {
+    @JavascriptInterface public String alarms(String flights) {
+      String next = Alarms.save(MainActivity.this, flights);
+      if (!next.isEmpty()) runOnUiThread(() -> askToNotify());
+      return next;
+    }
+
+    @JavascriptInterface public void testAlarm() {
+      runOnUiThread(() -> askToNotify());
+      Alarms.test(MainActivity.this);
+    }
+
     @JavascriptInterface public void startBackup(final String name) {
       runOnUiThread(() -> {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
