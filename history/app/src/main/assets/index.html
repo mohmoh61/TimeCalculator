@@ -119,6 +119,7 @@ h1{padding:0 70px}
   <button id="months">Archive</button>
   <button id="lang" data-keep></button>
   <button id="backup">Backup</button>
+  <button id="backupNew">Backup to a new file</button>
   <button id="restore">Restore</button>
   <button id="rosterOpen">Import roster</button>
   <button id="testAlarm">Test alarm</button>
@@ -138,7 +139,7 @@ h1{padding:0 70px}
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
 // settings: backup and restore are off while a flight is being edited
-document.getElementById('gear').onclick=()=>{for(const id of['months','backup','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false};
+document.getElementById('gear').onclick=()=>{for(const id of['months','backup','backupNew','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false};
 document.getElementById('menu').onclick=e=>{if(e.target.id==='menu'||(e.target.tagName==='BUTTON'&&e.target.id!=='lang'))$('menu').hidden=true};
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
@@ -433,16 +434,25 @@ $('info').onclick=e=>{
   if(e.target.tagName==='IMG')viewPhoto(e.target)};
 
 /* backup: one header line, then one flight per line */
-$('backup').onclick=()=>{
+$('backup').onclick=()=>startBackup(false);
+$('backupNew').onclick=()=>startBackup(true);
+function startBackup(choose){
   if(!trips.length)return say('Nothing to back up yet');
   if(!window.Native)return say('Backup works in the app only');
-  Native.startBackup('FlightHistory-backup-'+iso(new Date())+'.txt');
-};
+  // the old file is replaced, so warn if it may hold flights that are gone here
+  const last=+localStorage.getItem('backupCount')||0;
+  if(!choose&&trips.length<last){
+    const ar=localStorage.getItem('lang')==='ar';
+    if(!confirm(ar?`النسخة القديمة فيها ${last} رحلة والتطبيق فيه ${trips.length} فقط. تستبدلها؟`:`The old backup has ${last} flights, the app has only ${trips.length}. Replace it?`))return;
+  }
+  Native.startBackup('FlightHistory-backup.txt',choose);
+}
 function backupReady(ok){
   if(!ok)return say('Backup cancelled');
   let good=Native.write('{"app":"FlightHistory","version":1}\n');
   for(const t of trips)good=good&&Native.write(JSON.stringify(t)+'\n');
   good=Native.finishBackup()&&good;
+  if(good)localStorage.setItem('backupCount',trips.length);
   say(good?`Backup saved: ${trips.length} flight(s)`:'Backup failed');
 }
 function clean(t){

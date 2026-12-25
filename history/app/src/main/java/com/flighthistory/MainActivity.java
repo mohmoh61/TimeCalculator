@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -14,7 +15,11 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -116,8 +121,13 @@ public class MainActivity extends Activity {
       Alarms.test(MainActivity.this);
     }
 
-    @JavascriptInterface public void startBackup(final String name) {
+    /* The backup is built in the cache first, then replaces the chosen file. */
+    @JavascriptInterface public void startBackup(final String name, final boolean choose) {
       runOnUiThread(() -> {
+        if (!choose && backupFile() != null) {
+          web.evaluateJavascript("backupReady(" + openDraft() + ")", null);
+          return;
+        }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("text/plain");
@@ -142,14 +152,46 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface public boolean finishBackup() {
       if (backup == null) return false;
+      Uri target = backupFile();
       try {
         backup.close();
+        if (target == null) return false;
+        try (InputStream in = new FileInputStream(draft());
+            OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+          byte[] part = new byte[65536];
+          for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+        }
         return true;
-      } catch (IOException e) {
+      } catch (IOException | RuntimeException e) {
+        // the file is gone or no longer writable: ask for a place next time
+        prefs().edit().remove("uri").apply();
         return false;
       } finally {
         backup = null;
+        draft().delete();
       }
+    }
+  }
+
+  private SharedPreferences prefs() {
+    return getSharedPreferences("backup", MODE_PRIVATE);
+  }
+
+  private Uri backupFile() {
+    String saved = prefs().getString("uri", null);
+    return saved == null ? null : Uri.parse(saved);
+  }
+
+  private File draft() {
+    return new File(getCacheDir(), "backup.tmp");
+  }
+
+  private boolean openDraft() {
+    try {
+      backup = new FileOutputStream(draft());
+      return true;
+    } catch (IOException e) {
+      return false;
     }
   }
 
@@ -176,12 +218,14 @@ public class MainActivity extends Activity {
     } else if (request == SAVE) {
       boolean ready = false;
       if (ok && data.getData() != null) {
+        Uri uri = data.getData();
         try {
-          backup = getContentResolver().openOutputStream(data.getData(), "wt");
-          ready = backup != null;
-        } catch (IOException e) {
-          ready = false;
+          getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException e) {
+          // this storage does not allow keeping access: it still works this time
         }
+        prefs().edit().putString("uri", uri.toString()).apply();
+        ready = openDraft();
       }
       web.evaluateJavascript("backupReady(" + ready + ")", null);
     }
