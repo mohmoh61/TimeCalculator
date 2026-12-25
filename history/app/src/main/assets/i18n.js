@@ -2,7 +2,7 @@
 (()=>{
 const AR={
 '+ New flight':'+ رحلة جديدة','Archive':'الأرشيف','Settings':'الإعدادات','Date: newest first ↓':'التاريخ: الأحدث أولاً ↓','Date: oldest first ↑':'التاريخ: الأقدم أولاً ↑',
-'Search by date':'بحث بالتاريخ','Show all':'عرض الكل','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
+'Search by date':'بحث بالتاريخ','Clear search':'مسح البحث','Search by trip name':'بحث باسم الرحلة','No matching flights':'لا توجد رحلات مطابقة','No flights this month':'لا توجد رحلات هذا الشهر','Backup':'نسخة احتياطية','Restore':'استرجاع','Back':'رجوع',
 'Trip name':'اسم الرحلة','Trip type':'نوع الرحلة','Turnaround':'ذهاب وعودة','Layover':'مبيت','Nights':'عدد الليالي','Crew count':'عدد الطاقم',
 'Report sent to management':'تم إرسال التقرير للإدارة','Report date':'تاريخ التقرير','Cancel':'إلغاء','Save':'حفظ','Edit':'تعديل','Delete':'مسح',
 'Discard?':'تجاهل التعديل؟','Confirm?':'تأكيد المسح؟','Outbound':'الذهاب','Return':'العودة','Date':'التاريخ','Flight No.':'رقم الرحلة',
@@ -10,8 +10,7 @@ const AR={
 'Business pax':'ركاب رجال الأعمال','Economy pax':'ركاب السياحية','Passengers (total)':'إجمالي الركاب','Delay':'التأخير','Events':'الأحداث',
 'Crew rest':'راحة الطاقم','Open rest calculator':'افتح حاسبة الراحة','Add photos':'إضافة صور','Flight':'رحلة','Flights':'عدد الرحلات',
 'Layover nights':'ليالي المبيت','Reports not sent':'تقارير لم تُرسل','Report not sent':'التقرير لم يُرسل','Report sent':'تم إرسال التقرير',
-'No saved flights':'لا توجد رحلات محفوظة','No flights on this date':'لا توجد رحلات في هذا التاريخ',
-'Nothing to back up yet':'لا يوجد ما يتم حفظه','Backup works in the app only':'النسخ يعمل داخل التطبيق فقط','Backup cancelled':'تم إلغاء النسخ',
+'No saved flights':'لا توجد رحلات محفوظة','Nothing to back up yet':'لا يوجد ما يتم حفظه','Backup works in the app only':'النسخ يعمل داخل التطبيق فقط','Backup cancelled':'تم إلغاء النسخ',
 'Backup failed':'فشل النسخ','This is not a valid backup file':'هذا ليس ملف نسخة احتياطية صحيح',
 'Could not save. Check phone storage.':'تعذر الحفظ. راجع مساحة الموبايل','Adding photos...':'جاري إضافة الصور...',
 'Set the outbound date':'حدد تاريخ الذهاب','Return date is before outbound':'تاريخ العودة قبل الذهاب',

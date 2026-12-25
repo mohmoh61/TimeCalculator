@@ -65,8 +65,9 @@ h1{padding:0 70px}
   <button id="new" class="go">+ New flight</button>
   <button id="months" class="gap">Archive</button>
   <button id="sort" class="gap"></button>
-  <label class="gap">Search by date<input type="date" id="find"></label>
-  <button id="all">Show all</button>
+  <label class="gap">Search by trip name<input id="findName" autocomplete="off"></label>
+  <label>Search by date<input type="date" id="find"></label>
+  <button id="all">Clear search</button>
   <div id="list"></div>
   <input type="file" id="file" hidden>
 </section>
@@ -164,15 +165,18 @@ async function load(){trips=await tx('readonly',s=>s.getAll())}
 const card=t=>`<button class="box" data-id="${t.id}">
     <b>${esc(t.name||'Flight')}</b><p>${esc(t.out.date)}${t.ret.date&&t.ret.date!==t.out.date?' &rarr; '+esc(t.ret.date):''}</p>
     <p>${[t.out.no,t.ret.no].filter(Boolean).map(esc).join(' / ')}</p><p class="tag">${kind(t)}</p><p>${esc(report(t))}</p></button>`;
+// the home page shows this month only; a search looks through every flight
+const thisMonth=()=>iso(new Date()).slice(0,7);
+let quick=false; // unsent list opened from the home page
 function home(){
-  shown=null;draft=null;
-  const day=$('find').value;
+  shown=null;draft=null;quick=false;unsent=false;
+  const day=$('find').value,name=$('findName').value.trim().toLowerCase(),searching=!!(day||name);
   $('sort').textContent=oldest?'Date: oldest first \u2191':'Date: newest first \u2193';
-  $('all').hidden=!day;
-  const found=trips.filter(t=>!day||(t.out.date<=day&&day<=(t.ret.date||t.out.date)))
+  $('all').hidden=!searching;
+  const found=(searching?trips.filter(t=>(!day||(t.out.date<=day&&day<=(t.ret.date||t.out.date)))&&(!name||String(t.name).toLowerCase().includes(name))):inPeriod(thisMonth()))
     .sort((a,b)=>(oldest?1:-1)*(a.out.date.localeCompare(b.out.date)||a.id-b.id));
-  $('list').innerHTML=found.length?found.map(card).join('')
-    :`<p class="box">${day?'No flights on this date':'No saved flights'}</p>`;
+  $('list').innerHTML=(searching?'':summary(monthName(thisMonth()),found))+(found.length?found.map(card).join('')
+    :`<p class="box">${searching?'No matching flights':'No flights this month'}</p>`);
   show('home');
 }
 const kind=t=>t.type==='layover'?`Layover, ${Number(t.nights)||0} night(s)`:'Turnaround';
@@ -200,7 +204,7 @@ function archive(){
   let mine=month?inPeriod(month):[];
   if(!mine.length)month=null;
   const missing=month&&unsent?mine.filter(t=>!t.report):[];
-  if(!missing.length)unsent=false;
+  if(!missing.length){if(quick)return home();unsent=false}
   if(unsent)$('arch').innerHTML=`<div class="box"><h2>Reports not sent - ${esc(month.length===4?month:monthName(month))}</h2></div>`+
     missing.sort((a,b)=>a.out.date.localeCompare(b.out.date)||a.id-b.id).map(card).join('');
   else if(!month)$('arch').innerHTML=periods(trips,4,y=>y)||'<p class="box">No saved flights</p>';
@@ -362,7 +366,7 @@ $('cancel').onclick=()=>{
 
 $('new').onclick=()=>{fromArchive=false;form(null)};
 $('months').onclick=()=>{month=null;unsent=false;archive()};
-$('aBack').onclick=()=>{if(unsent){unsent=false;archive()}else if(month){month=month.length===7?month.slice(0,4):null;archive()}else{fromArchive=false;home()}};
+$('aBack').onclick=()=>{if(quick){fromArchive=false;home()}else if(unsent){unsent=false;archive()}else if(month){month=month.length===7?month.slice(0,4):null;archive()}else{fromArchive=false;home()}};
 $('arch').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.unsent){unsent=true;archive()}
@@ -371,10 +375,14 @@ $('arch').onclick=e=>{
 };
 // keep typing after the prefilled letters
 $('legs').addEventListener('focusin',e=>{const i=e.target;if(/_(reg|no)$/.test(i.id))setTimeout(()=>i.setSelectionRange(i.value.length,i.value.length),50)});
-$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)detail(trips.find(t=>t.id===+b.dataset.id))};
+$('findName').oninput=home;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='home'&&db)home()});
+$('list').onclick=e=>{
+  if(e.target.closest('[data-unsent]')){month=thisMonth();unsent=quick=fromArchive=true;return archive()}
+  const b=e.target.closest('[data-id]');if(b){fromArchive=false;detail(trips.find(t=>t.id===+b.dataset.id))}};
 $('sort').onclick=()=>{oldest=!oldest;home()};
 $('find').oninput=$('find').onchange=home;
-$('all').onclick=()=>{$('find').value='';home()};
+$('all').onclick=()=>{$('find').value=$('findName').value='';home()};
 $('back').onclick=back;
 $('edit').onclick=()=>form(trips.find(t=>t.id===shown));
 $('del').onclick=async()=>{
