@@ -35,8 +35,14 @@ label.check input{width:26px;min-height:26px;margin:0;flex:none}
 .delay{font-weight:700;margin-bottom:10px;color:#FF9A3D}
 #rest{position:fixed;inset:0;width:100%;height:100%;border:0;background:#05070B}
 .line{display:flex;justify-content:space-between;gap:8px;background:#263042;border-radius:10px;padding:8px 10px;margin-top:4px}
-#big{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
+#big{position:fixed;inset:0;z-index:40;direction:ltr;overflow:hidden;touch-action:none;background:#000;display:flex;align-items:center;justify-content:center}
 #big img{max-width:100%;max-height:100%}
+#big button{position:absolute;width:auto;background:rgba(38,48,66,.85)}
+#bigClose{top:12px;right:12px}
+#bigPrev,#bigNext{top:calc(50% - 28px);font-size:28px;padding:6px 14px}
+#bigPrev{left:6px}#bigNext{right:6px}
+#bigBar{position:absolute;left:12px;right:12px;bottom:20px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#big #bigBar button{position:static;width:100%}
 [dir=rtl] input:not(#name){direction:ltr;text-align:right}
 .box p,.line b{unicode-bidi:plaintext}
 main{position:relative}
@@ -120,10 +126,14 @@ h1{padding:0 70px}
   <button id="menuClose" class="go">Close</button>
 </div></div>
 <iframe id="rest" title="Crew rest" hidden></iframe>
-<div id="big" hidden><img alt=""></div>
+<div id="big" hidden><img alt="" draggable="false">
+  <button id="bigClose" aria-label="Close">&#10005;</button><button id="bigPrev">&#8249;</button><button id="bigNext">&#8250;</button>
+  <div id="bigBar"><button id="bigSave">Save to gallery</button><button id="bigShare">Share</button></div>
+</div>
 
 <script src="i18n.js"></script>
 <script src="roster.js"></script>
+<script src="viewer.js"></script>
 <script>
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
@@ -267,7 +277,7 @@ function form(t){
     <div class="photos" id="${k}_photos">${thumbs(draft[k].photos,k)}</div>
     <label class="check"><input type="checkbox" data-rest="${k}"${draft[k].rest?' checked':''}>Crew rest</label>
     <div id="${k}_rest">${restView(draft[k],k)}</div>
-    <button data-add="${k}">Add photos</button><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden></div>`).join('');
+    <div class="two"><button data-cam="${k}">Take photo</button><button data-add="${k}">Add photos</button></div><input type="file" accept="image/*" multiple id="${k}_pick" data-pick="${k}" hidden><input type="file" accept="image/*" capture="environment" id="${k}_cam" data-pick="${k}" hidden></div>`).join('');
   $('report').checked=!!draft.report;$('reportDate').value=draft.reportDate||'';$('reportBox').hidden=!draft.report;
   autoNo=nextNo($('out_no').value);mirror();show('form');
 }
@@ -367,8 +377,10 @@ $('form').onchange=async e=>{
   if(draft===target){$(k+'_photos').innerHTML=thumbs(target[k].photos,k);say(failed?failed+' photo(s) could not be added':'')}
 };
 $('legs').onclick=e=>{
+  if(e.target.tagName==='IMG')return viewPhoto(e.target);
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.open){read();return openRest(draft,b.dataset.open,false)}
+  if(b.dataset.cam)return $(b.dataset.cam+'_cam').click();
   if(b.dataset.add)return $(b.dataset.add+'_pick').click();
   const k=b.dataset.leg;draft[k].photos.splice(+b.dataset.i,1);dirty=true;$(k+'_photos').innerHTML=thumbs(draft[k].photos,k);
 };
@@ -418,8 +430,7 @@ $('del').onclick=async()=>{
 };
 $('info').onclick=e=>{
   if(e.target.dataset.open)return openRest(trips.find(t=>t.id===shown),e.target.dataset.open,true);
-  if(e.target.tagName==='IMG'){$('big').firstChild.src=e.target.src;$('big').hidden=false}};
-$('big').onclick=()=>{$('big').hidden=true};
+  if(e.target.tagName==='IMG')viewPhoto(e.target)};
 
 /* backup: one header line, then one flight per line */
 $('backup').onclick=()=>{

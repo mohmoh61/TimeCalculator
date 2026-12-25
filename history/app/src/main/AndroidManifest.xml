@@ -17,6 +17,8 @@
     </activity>
     <activity android:name=".AlarmActivity" android:exported="false" android:excludeFromRecents="true"
         android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+    <provider android:name=".ShareProvider" android:authorities="com.flighthistory.share"
+        android:exported="false" android:grantUriPermissions="true"/>
     <receiver android:name=".AlarmReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED"/>

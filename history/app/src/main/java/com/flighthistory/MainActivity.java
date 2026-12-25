@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -18,7 +19,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
-  private static final int PICK = 1, SAVE = 2;
+  private static final int PICK = 1, SAVE = 2, SHOOT = 3;
+  private Uri shot;
   private WebView web;
   private ValueCallback<Uri[]> picker;
   private OutputStream backup;
@@ -33,6 +35,10 @@ public class MainActivity extends Activity {
       @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
         if (picker != null) picker.onReceiveValue(null);
         picker = callback;
+        if (params.isCaptureEnabled()) {
+          takePhoto();
+          return true;
+        }
         String[] accept = params.getAcceptTypes();
         boolean images = accept.length > 0 && accept[0].startsWith("image");
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
@@ -53,6 +59,27 @@ public class MainActivity extends Activity {
     setContentView(web);
   }
 
+  /* the camera writes straight into the gallery, so the original is kept */
+  private void takePhoto() {
+    try {
+      shot = Photos.create(this);
+      Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+      camera.putExtra(MediaStore.EXTRA_OUTPUT, shot);
+      camera.setClipData(ClipData.newRawUri("", shot));
+      camera.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+      startActivityForResult(camera, SHOOT);
+    } catch (RuntimeException e) {
+      shotDone(false);
+    }
+  }
+
+  private void shotDone(boolean taken) {
+    if (!taken && shot != null) getContentResolver().delete(shot, null, null);
+    if (picker != null) picker.onReceiveValue(taken && shot != null ? new Uri[] {shot} : null);
+    picker = null;
+    shot = null;
+  }
+
   private void askToNotify() {
     if (Build.VERSION.SDK_INT >= 33
         && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
@@ -61,6 +88,23 @@ public class MainActivity extends Activity {
   }
 
   private class Bridge {
+    @JavascriptInterface public boolean savePhoto(String base64) {
+      return Photos.save(MainActivity.this, base64);
+    }
+
+    @JavascriptInterface public boolean sharePhoto(String base64) {
+      if (!Photos.prepareShare(MainActivity.this, base64)) return false;
+      runOnUiThread(() -> {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("image/jpeg");
+        send.putExtra(Intent.EXTRA_STREAM, ShareProvider.PHOTO);
+        send.setClipData(ClipData.newRawUri("", ShareProvider.PHOTO));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(send, null));
+      });
+      return true;
+    }
+
     @JavascriptInterface public String alarms(String flights) {
       String next = Alarms.save(MainActivity.this, flights);
       if (!next.isEmpty()) runOnUiThread(() -> askToNotify());
@@ -111,6 +155,10 @@ public class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == SHOOT) { // the camera returns no data, only OK
+      shotDone(result == RESULT_OK);
+      return;
+    }
     boolean ok = result == RESULT_OK && data != null;
     if (request == PICK && picker != null) {
       Uri[] uris = null;
