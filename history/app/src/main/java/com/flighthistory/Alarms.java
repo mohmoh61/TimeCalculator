@@ -19,9 +19,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Rings 3:40 before each departure from Cairo. */
+/** Rings before each departure from Cairo, by the time the user chose (3:40 unless changed). */
 final class Alarms {
-  static final long BEFORE = (3 * 60 + 40) * 60000L;
+  private static final int BEFORE = 3 * 60 + 40; // minutes
   private static final String CHANNEL = "flight-alarm";
   private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
   private static final int MAX = 60, TEST = 1000, NOTE = 1;
@@ -64,7 +64,7 @@ final class Alarms {
       for (int i = 0; i < list.length() && count < MAX; i++) {
         JSONObject f = list.getJSONObject(i);
         try {
-          long at = cairo("yyyy-MM-dd HH:mm").parse(f.getString("date") + " " + f.getString("std")).getTime() - BEFORE;
+          long at = cairo("yyyy-MM-dd HH:mm").parse(f.getString("date") + " " + f.getString("std")).getTime() - f.optInt("before", BEFORE) * 60000L;
           if (at <= now) continue;
           set(c, at, ring(c, count++, f.getString("no") + "  " + f.getString("name"), "Departure " + f.getString("std")));
           if (next == 0 || at < next) next = at;
