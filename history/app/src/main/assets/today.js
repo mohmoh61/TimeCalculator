@@ -94,7 +94,7 @@ function todayCard(t,day){
   }
   const city=(code,times)=>`<span><b>${code}</b><small>${clockIn(code)}</small>${weatherNow(code)}${times.join('')}</span>`;
   const columns=[city(base,atBase),city(away,atAway)];
-  if(!going)columns.reverse(); // coming home
+  if(!going||(turn&&landing&&Date.now()>=landing))columns.reverse(); // on the way home
   return columns.join('<i>\u2708</i>');
 }
 function showToday(){

@@ -182,6 +182,12 @@ function delayOf(l){
   let d=(m(l.atd)-m(l.std)+1440)%1440;if(d>720)d=0;
   return Math.floor(d/60)+':'+String(d%60).padStart(2,'0');
 }
+// the return is shown the way it is flown: destination first
+function backRoute(name){
+  const c=String(name).toUpperCase().match(/\b[A-Z]{3}\b/g)||[];
+  return c.length===2?c[1]+' \u2192 '+c[0]:'';
+}
+const way=(k,name)=>k==='ret'?` <bdi class="way" dir="ltr" data-keep>${backRoute(name)}</bdi>`:'';
 const report=t=>t.report?'Report sent'+(t.reportDate?' '+t.reportDate:''):'Report not sent';
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -298,7 +304,7 @@ const back=()=>fromArchive?archive():home();
 function detail(t){
   shown=t.id;draft=null;
   $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p><b>Crew count:</b> ${esc(t.crewCount||'--')}</p><p>${esc(report(t))}</p></div>`+
-    LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${fieldsOf(k).map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
+    LEGS.map(([k,title])=>`<div class="box"><h2>${title}${way(k,t.name)}</h2>${fieldsOf(k).map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
       <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div>${t[k].rest?'<p><b>Crew rest</b></p>'+restView(t[k],k):''}</div>`).join('');
   show('detail');
 }
@@ -310,7 +316,7 @@ function form(t){
   dirty=false;
   $('name').value=draft.name;$('crewCount').value=draft.crewCount||'';$('type').value=draft.type;$('nights').value=draft.nights||1;
   $('nightsBox').hidden=draft.type!=='layover';
-  $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2><div class="two">
+  $('legs').innerHTML=LEGS.map(([k,title])=>`<div class="box"><h2>${title}${way(k,draft.name)}</h2><div class="two">
     ${fieldsOf(k).map(([f,label,type])=>`<label>${label}<input id="${k}_${f}" type="${type==='time'?'text':type}"${type==='number'?' min="0" inputmode="numeric"':''}${type==='time'?' inputmode="numeric" maxlength="5" placeholder="HH:MM"':''} autocomplete="off"${f==='reg'?' autocapitalize="characters"':''} value="${esc(draft[k][f]||PREFIX[f]||'')}"></label>`).join('')}</div>
     <div class="delay">Delay: <span id="${k}_delay">${delayOf(draft[k])}</span></div>
     <label>Events<textarea id="${k}_notes" rows="5" dir="auto">${esc(draft[k].notes)}</textarea></label>
@@ -378,6 +384,7 @@ function shrink(file){return new Promise((res,rej)=>{
 $('form').oninput=e=>{
   dirty=true;
   const id=e.target.id;
+  if(id==='name')$('legs').querySelector('.way').textContent=backRoute(e.target.value);
   if(/_(std|atd|arr)$/.test(id)){
     const k=id.split('_')[0];e.target.value=hhmm(e.target.value);
     $(k+'_delay').textContent=delayOf({std:$(k+'_std').value,atd:$(k+'_atd').value});
