@@ -3,7 +3,6 @@ package com.flighthistory;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -123,18 +122,6 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface public void fixAlarm(String problem) {
       runOnUiThread(() -> openSettings(problem));
-    }
-
-    /* The report is copied, then the company site opens in the browser to sign in and paste it. */
-    @JavascriptInterface public void openCompany(String report) {
-      runOnUiThread(() -> {
-        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Flight report", report));
-        try {
-          startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.egyptaircrew.com")));
-        } catch (ActivityNotFoundException e) {
-          web.evaluateJavascript("say('Could not open the browser')", null);
-        }
-      });
     }
 
     @JavascriptInterface public void shareText(String text) {
