@@ -103,6 +103,8 @@ public class MainActivity extends Activity {
     Intent page = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
     if (problem.equals("notify")) {
       page = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+    } else if (problem.equals("volume")) {
+      page = new Intent(Settings.ACTION_SOUND_SETTINGS);
     } else if (problem.equals("full") && Build.VERSION.SDK_INT >= 34) {
       page = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app);
     }

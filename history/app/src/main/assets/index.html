@@ -533,7 +533,7 @@ $('shareReport').onclick=()=>{
 $('markSent').onclick=()=>markSent(shown);
 
 /* what may stop the alarm on this phone */
-const PROBLEMS={notify:'Notifications are off',exact:'Exact alarms are off',full:'Full screen alarm is not allowed',battery:'Battery saver may stop the alarm'};
+const PROBLEMS={notify:'Notifications are off',exact:'Exact alarms are off',full:'Full screen alarm is not allowed',battery:'Battery saver may stop the alarm',volume:'Alarm volume is zero'};
 function checkAlarm(){
   const s=window.Native&&Native.alarmStatus&&alarmOn()?JSON.parse(Native.alarmStatus()):null;
   const bad=s?Object.keys(PROBLEMS).filter(k=>s[k]===false):[];

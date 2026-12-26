@@ -8,8 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.media.AudioAttributes;
-import android.media.RingtoneManager;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.PowerManager;
 import java.text.ParseException;
@@ -24,9 +23,10 @@ import org.json.JSONObject;
 /** Rings before each departure from Cairo, by the time the user chose (3:40 unless changed). */
 final class Alarms {
   private static final int BEFORE = 3 * 60 + 40; // minutes
-  private static final String CHANNEL = "flight-alarm";
+  private static final String CHANNEL = "flight-alarm-2";
   private static final int FLAGS = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-  private static final int MAX = 60, TEST = 1000, NOTE = 1;
+  private static final int MAX = 60, TEST = 1000;
+  static final int NOTE = 1;
 
   private static SharedPreferences prefs(Context c) {
     return c.getSharedPreferences("alarms", Context.MODE_PRIVATE);
@@ -92,10 +92,11 @@ final class Alarms {
         && (channel == null || channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH);
     boolean exact = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     boolean full = Build.VERSION.SDK_INT < 34 || notes.canUseFullScreenIntent();
+    boolean volume = c.getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_ALARM) > 0;
     boolean battery = c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
     long rang = prefs(c).getLong("rang", 0);
     try {
-      return new JSONObject().put("notify", notify).put("exact", exact).put("full", full).put("battery", battery)
+      return new JSONObject().put("notify", notify).put("exact", exact).put("full", full).put("battery", battery).put("volume", volume)
           .put("xiaomi", Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"))
           .put("rang", rang == 0 ? "" : cairo("dd/MM HH:mm").format(new Date(rang))).toString();
     } catch (JSONException e) {
@@ -103,15 +104,22 @@ final class Alarms {
     }
   }
 
+  /** Starts the service that plays the alarm itself, so muted notifications cannot silence it. */
   static void show(Context c, String title, String text) {
     prefs(c).edit().putLong("rang", System.currentTimeMillis()).apply();
+    Intent play = new Intent(c, AlarmService.class).putExtra("title", title).putExtra("text", text);
+    try {
+      c.startForegroundService(play);
+    } catch (RuntimeException e) {
+      c.getSystemService(NotificationManager.class).notify(NOTE, notification(c, title, text));
+    }
+  }
+
+  static Notification notification(Context c, String title, String text) {
     NotificationManager manager = c.getSystemService(NotificationManager.class);
+    manager.deleteNotificationChannel("flight-alarm");
     NotificationChannel channel = new NotificationChannel(CHANNEL, "Flight alarm", NotificationManager.IMPORTANCE_HIGH);
-    channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-    channel.enableVibration(true);
-    channel.setVibrationPattern(new long[] {0, 800, 600});
+    channel.setSound(null, null); // AlarmService makes the noise
     manager.createNotificationChannel(channel);
 
     Intent screen = new Intent(c, AlarmActivity.class).putExtra("title", title).putExtra("text", text)
@@ -119,20 +127,19 @@ final class Alarms {
     PendingIntent full = PendingIntent.getActivity(c, 1, screen, FLAGS);
     PendingIntent stop = PendingIntent.getBroadcast(c, 2,
         new Intent(c, AlarmReceiver.class).setAction("com.flighthistory.STOP"), FLAGS);
-    Notification n = new Notification.Builder(c, CHANNEL)
+    return new Notification.Builder(c, CHANNEL)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
         .setContentTitle(title).setContentText(text)
         .setCategory(Notification.CATEGORY_ALARM)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
         .setContentIntent(full).setFullScreenIntent(full, true)
+        .setDeleteIntent(stop)
         .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
-        .setTimeoutAfter(10 * 60000L)
         .build();
-    n.flags |= Notification.FLAG_INSISTENT; // keep ringing until stopped
-    manager.notify(NOTE, n);
   }
 
   static void stop(Context c) {
+    c.stopService(new Intent(c, AlarmService.class));
     c.getSystemService(NotificationManager.class).cancel(NOTE);
   }
 }
