@@ -65,22 +65,42 @@ America/Chicago ORD
 America/Toronto YYZ YUL`.split('\n').forEach(line=>{const[zone,...codes]=line.split(' ');for(const c of codes)ZONES[c]=zone});
 
 const clockIn=code=>ZONES[code]?new Intl.DateTimeFormat('en-GB',{timeZone:ZONES[code],hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()):'--:--';
+// one departure or landing time, with the forecast for landing under it
+const timeLine=(label,time,forecast)=>`<u><s>${label}</s> ${time||'--:--'}</u>${forecast?`<em>${forecast}</em>`:''}`;
+function todayCard(t,day){
+  let cities=String(t.name).toUpperCase().match(/\b[A-Z]{3}\b/g)||[];
+  if(cities.length!==2)return`<b>${esc(t.name||'Flight')}</b>`;
+  const ar=localStorage.getItem('lang')==='ar',dep=ar?'إقلاع':'Dep',arr=ar?'وصول':'Arr';
+  const[base,away]=cities,going=t.out.date===day,turn=t.type!=='layover';
+  // no landing time abroad in the roster: departure plus the usual flight time
+  let landing=0,there='';
+  if(going&&t.out.std&&PLACES[away]){
+    landing=cairoMoment(t.out.date,t.out.std)+PLACES[away].min*60000;
+    there='\u2248'+timeIn(landing,ZONES[away]);
+  }
+  let home=0;
+  if(t.ret.arr&&(turn||!going)){
+    home=cairoMoment(t.ret.date||t.out.date,t.ret.arr);
+    if(t.out.std&&home<cairoMoment(t.out.date,t.out.std))home+=864e5; // lands after midnight
+  }
+  const atBase=[],atAway=[];
+  if(going){
+    atBase.push(timeLine(dep,t.out.std));
+    atAway.push(timeLine(arr,there,weatherAt(away,landing)));
+  }
+  if(turn||!going){
+    atAway.push(timeLine(dep,t.ret.std));
+    atBase.push(timeLine(arr,t.ret.arr,weatherAt(base,home)));
+  }
+  const city=(code,times)=>`<span><b>${code}</b><small>${clockIn(code)}</small>${weatherNow(code)}${times.join('')}</span>`;
+  const columns=[city(base,atBase),city(away,atAway)];
+  if(!going)columns.reverse(); // coming home
+  return columns.join('<i>\u2708</i>');
+}
 function showToday(){
   const day=iso(new Date());
-  $('today').innerHTML=trips.filter(t=>t.out.date===day||(t.type==='layover'&&t.ret.date===day)).map(t=>{
-    let cities=String(t.name).toUpperCase().match(/\b[A-Z]{3}\b/g)||[];
-    const going=t.out.date===day;
-    if(!going)cities=[...cities].reverse(); // coming home
-    const to=cities[1];
-    // no landing time abroad in the roster: departure plus the usual flight time
-    let arrival=0,estimated=false;
-    if(!going&&t.ret.arr)arrival=cairoMoment(t.ret.date,t.ret.arr);
-    else if(going&&t.out.std&&PLACES[to]){arrival=cairoMoment(t.out.date,t.out.std)+PLACES[to].min*60000;estimated=true}
-    const inside=cities.length===2
-      ?cities.map((c,i)=>`<span><b>${c}</b><small>${clockIn(c)}</small>${i?weatherLines(c,arrival,estimated):''}</span>`).join('<i>\u2708</i>')
-      :`<b>${esc(t.name||'Flight')}</b>`;
-    return`<div class="today" data-today="${t.id}" data-keep>${inside}</div>`;
-  }).join('');
+  $('today').innerHTML=trips.filter(t=>t.out.date===day||(t.type==='layover'&&t.ret.date===day))
+    .map(t=>`<div class="today" data-today="${t.id}" data-keep>${todayCard(t,day)}</div>`).join('');
 }
 document.getElementById('today').onclick=e=>{
   const c=e.target.closest('[data-today]');

@@ -42,20 +42,25 @@ async function fetchWeather(code){
     showToday();
   }catch(e){/* no internet: keep what was saved */}
 }
-/* lines under the destination; arrival is a moment (0 = not known) */
-function weatherLines(code,arrival,estimated){
-  if(!PLACES[code])return'';
+// the saved weather for a city; asks for a newer one when it is more than 30 minutes old
+function weatherOf(code){
+  if(!PLACES[code])return null;
   const w=saved(code),age=w?Date.now()-w.at:Infinity;
   if(age>30*60000)fetchWeather(code);
-  if(age>24*3600000)return'';
-  const now=Date.now()/1000,lines=[];
-  const day=w.daily.time.findIndex(t=>now>=t&&now<t+86400);
-  if(age<3*3600000)lines.push(`${sky(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}\u00B0`);
+  return age>24*3600000?null:w;
+}
+// now, then today's highest and lowest
+function weatherNow(code){
+  const w=weatherOf(code);if(!w)return'';
+  const now=Date.now()/1000,day=w.daily.time.findIndex(t=>now>=t&&now<t+86400);
+  const lines=[];
+  if(Date.now()-w.at<3*3600000)lines.push(`${sky(w.current.weather_code)} ${Math.round(w.current.temperature_2m)}\u00B0`);
   if(day>=0)lines.push(`\u2191${Math.round(w.daily.temperature_2m_max[day])}\u00B0 \u2193${Math.round(w.daily.temperature_2m_min[day])}\u00B0`);
-  const hour=w.hourly.time.findIndex(t=>arrival/1000>=t&&arrival/1000<t+3600);
-  if(hour>=0&&arrival>Date.now()){
-    lines.push(`Arr ${estimated?'\u2248':''}${timeIn(arrival,ZONES[code])}`);
-    lines.push(`${sky(w.hourly.weather_code[hour])} ${Math.round(w.hourly.temperature_2m[hour])}\u00B0`);
-  }
   return lines.map(l=>`<em>${l}</em>`).join('');
+}
+// the forecast for a moment still to come, such as landing
+function weatherAt(code,moment){
+  const w=moment>Date.now()&&weatherOf(code);if(!w)return'';
+  const i=w.hourly.time.findIndex(t=>moment/1000>=t&&moment/1000<t+3600);
+  return i<0?'':`${sky(w.hourly.weather_code[i])} ${Math.round(w.hourly.temperature_2m[i])}\u00B0`;
 }

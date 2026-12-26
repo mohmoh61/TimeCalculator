@@ -65,15 +65,16 @@ h1{padding:0 70px}
 #roster>div{max-width:560px;margin:auto}
 #rosterText{font-family:monospace;font-size:11px}
 #rosterNote{margin-top:10px;text-align:center}
-#todayRow{display:flex;direction:ltr;gap:8px;align-items:flex-start;margin:4px 0 10px}
-#new{flex:none;width:auto;font-size:17px;padding:12px 16px;margin:0;box-shadow:0 2px 12px #000}
-#today{flex:1;display:grid;gap:6px}
-.today{display:flex;justify-content:space-around;align-items:center;gap:4px;padding:5px 8px;border-radius:12px;background:rgba(16,21,31,.88);box-shadow:0 2px 12px #000;text-align:center}
-.today span b,.today span small{display:block}
-.today span b{font-size:16px}
-.today span small{font-size:14px;color:#FFB547;font-variant-numeric:tabular-nums}
-.today i{font-style:normal}
-.today span em{display:block;font-style:normal;font-size:13px;white-space:nowrap}
+#today{display:grid;gap:8px;margin:4px 0 10px}
+.today{direction:ltr;display:flex;justify-content:space-around;align-items:flex-start;gap:6px;padding:14px 8px;border-radius:16px;background:rgba(16,21,31,.9);box-shadow:0 2px 14px #000;text-align:center}
+.today span{flex:1}
+.today span b,.today span small,.today span u{display:block}
+.today span b{font-size:30px;letter-spacing:1px}
+.today span small{font-size:32px;font-weight:700;color:#FFB547;font-variant-numeric:tabular-nums}
+.today span u{text-decoration:none;font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.today span u s{text-decoration:none;font-size:14px;font-weight:400;opacity:.75}
+.today i{font-style:normal;font-size:24px;align-self:center}
+.today span em{display:block;font-style:normal;font-size:17px;white-space:nowrap}
 #alarmBox{margin-top:8px}
 #health button{font-weight:400}
 #health p{margin-top:8px}
@@ -90,7 +91,7 @@ h1{padding:0 70px}
 
 <section id="home">
   <button id="warn" class="warn" hidden>The alarm may not ring: check settings</button>
-  <div id="todayRow"><button id="new" class="go">+ New flight</button><div id="today"></div></div>
+  <div id="today"></div>
   <button id="sort"></button>
   <div class="two gap search"><label>Search by date<input type="date" id="find"></label><label>Search by destination<input id="findName" autocomplete="off"></label></div>
   <button id="all">Clear search</button>
@@ -131,6 +132,7 @@ h1{padding:0 70px}
 </div></div>
 <div id="menu" hidden><div>
   <h2>Settings</h2>
+  <button id="new" class="go">+ New flight</button>
   <button id="months">Archive</button>
   <button id="lang" data-keep></button>
   <button id="backup">Backup</button>
@@ -160,7 +162,7 @@ h1{padding:0 70px}
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
 // settings: backup and restore are off while a flight is being edited
-document.getElementById('gear').onclick=()=>{for(const id of['months','backup','send','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false;checkAlarm()};
+document.getElementById('gear').onclick=()=>{for(const id of['new','months','backup','send','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false;checkAlarm()};
 document.getElementById('menu').onclick=e=>{if(e.target.id==='menu'||(e.target.tagName==='BUTTON'&&!['lang','alarmOn'].includes(e.target.id)))$('menu').hidden=true};
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
