@@ -17,6 +17,7 @@ function parseRoster(text){
 /* Turns the days into trips. Saved flights are never overwritten; a missing return is filled in. */
 function rosterTrips(days,saved){
   const leg=(date,no,std,type)=>({date,no,std,atd:'',type,reg:'',paxC:'',paxY:'',notes:'',photos:[]});
+  const landing=(l,time)=>{l.arr=time;return l}; // the roster's ARRIVAL column: back in Cairo
   const all=saved.map(t=>t),changed=new Set(),ids=new Set(saved.map(t=>t.id));let added=0,filled=0,skipped=0;
   const known=(date,no)=>all.some(t=>(t.out.date===date&&t.out.no===no)||(t.ret.date===date&&t.ret.no===no));
   const add=(name,type,out,ret)=>{
@@ -26,19 +27,25 @@ function rosterTrips(days,saved){
   };
   for(const d of [...days].sort((a,b)=>a.date.localeCompare(b.date))){
     const[first,second]=d.flights;
-    if(known(d.date,first.no)){skipped++;continue}
+    if(known(d.date,first.no)){
+      // saved before arrival times were kept: fill only that empty box
+      const home=d.from!=='CAI',time=home?first.time:second&&second.time;
+      const t=time&&all.find(t=>home?t.ret.date===d.date&&t.ret.no===first.no:t.out.date===d.date&&t.out.no===first.no);
+      if(t&&!t.ret.arr){t.ret.arr=time;if(!changed.has(t)){changed.add(t);filled++}}else skipped++;
+      continue;
+    }
     if(d.from==='CAI'){
       const next='MS '+(+first.no.slice(3)+1);
-      if(second)add('CAI - '+d.to,'turn',leg(d.date,first.no,first.time,d.type),leg(d.date,second.no,'',d.type));
+      if(second)add('CAI - '+d.to,'turn',leg(d.date,first.no,first.time,d.type),landing(leg(d.date,second.no,'',d.type),second.time));
       else add('CAI - '+d.to,'layover',leg(d.date,first.no,first.time,d.type),leg('',next,'',''));
     }else{
       // coming home: complete the layover that is waiting for its return
       const t=all.filter(t=>t.type==='layover'&&!t.ret.date&&t.name==='CAI - '+d.from&&t.out.date<=d.date&&(Date.parse(d.date)-Date.parse(t.out.date))<=10*864e5)
         .sort((a,b)=>b.out.date.localeCompare(a.out.date))[0];
       if(t){
-        t.ret.date=d.date;t.ret.no=first.no;t.nights=Math.round((Date.parse(d.date)-Date.parse(t.out.date))/864e5);
+        t.ret.date=d.date;t.ret.no=first.no;t.ret.arr=first.time;t.nights=Math.round((Date.parse(d.date)-Date.parse(t.out.date))/864e5);
         if(!changed.has(t)){changed.add(t);filled++}
-      }else add('CAI - '+d.from,'layover',leg(d.date,'','',''),leg(d.date,first.no,'',d.type));
+      }else add('CAI - '+d.from,'layover',leg(d.date,'','',''),landing(leg(d.date,first.no,'',d.type),first.time));
     }
   }
   return{put:[...changed],added,filled,skipped};
