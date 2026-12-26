@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src https://api.open-meteo.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Flight History</title>
@@ -72,6 +73,7 @@ h1{padding:0 70px}
 .today span b{font-size:16px}
 .today span small{font-size:14px;color:#FFB547;font-variant-numeric:tabular-nums}
 .today i{font-style:normal}
+.today span em{display:block;font-style:normal;font-size:13px;white-space:nowrap}
 #alarmBox{margin-top:8px}
 #health button{font-weight:400}
 #health p{margin-top:8px}
@@ -139,6 +141,7 @@ h1{padding:0 70px}
   <div id="alarmBox"><p class="tag">Alarm before departure</p><section class="two"><label>Hours<input type="number" id="alarmH" min="0" max="23" inputmode="numeric"></label><label>Minutes<input type="number" id="alarmM" min="0" max="59" inputmode="numeric"></label></section></div>
   <button id="testAlarm">Test alarm</button>
   <div id="health"></div>
+  <p class="tag" data-keep>Weather: Open-Meteo.com</p>
   <p id="nextAlarm" class="tag"></p>
   <button id="menuClose" class="go">Close</button>
 </div></div>
@@ -151,6 +154,7 @@ h1{padding:0 70px}
 <script src="i18n.js"></script>
 <script src="roster.js"></script>
 <script src="viewer.js"></script>
+<script src="weather.js"></script>
 <script src="today.js"></script>
 <script>
 setTimeout(()=>document.getElementById('splash').remove(),2000);

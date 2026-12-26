@@ -69,9 +69,15 @@ function showToday(){
   const day=iso(new Date());
   $('today').innerHTML=trips.filter(t=>t.out.date===day||(t.type==='layover'&&t.ret.date===day)).map(t=>{
     let cities=String(t.name).toUpperCase().match(/\b[A-Z]{3}\b/g)||[];
-    if(t.out.date!==day)cities=[...cities].reverse(); // coming home
+    const going=t.out.date===day;
+    if(!going)cities=[...cities].reverse(); // coming home
+    const to=cities[1];
+    // no landing time abroad in the roster: departure plus the usual flight time
+    let arrival=0,estimated=false;
+    if(!going&&t.ret.arr)arrival=cairoMoment(t.ret.date,t.ret.arr);
+    else if(going&&t.out.std&&PLACES[to]){arrival=cairoMoment(t.out.date,t.out.std)+PLACES[to].min*60000;estimated=true}
     const inside=cities.length===2
-      ?cities.map(c=>`<span><b>${c}</b><small>${clockIn(c)}</small></span>`).join('<i>\u2708</i>')
+      ?cities.map((c,i)=>`<span><b>${c}</b><small>${clockIn(c)}</small>${i?weatherLines(c,arrival,estimated):''}</span>`).join('<i>\u2708</i>')
       :`<b>${esc(t.name||'Flight')}</b>`;
     return`<div class="today" data-today="${t.id}" data-keep>${inside}</div>`;
   }).join('');
