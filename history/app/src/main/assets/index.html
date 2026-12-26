@@ -111,6 +111,7 @@ h1{padding:0 70px}
   <button id="back">Back</button>
   <div id="info"></div>
   <div class="two gap"><button id="shareReport" class="go">Share report</button><button id="markSent">Mark report sent</button></div>
+  <button id="company" class="gap">Copy report and open company site</button>
   <div class="two gap"><button id="edit">Edit</button><button id="del">Delete</button></div>
 </section>
 <div id="msg"></div>
@@ -531,6 +532,11 @@ $('shareReport').onclick=()=>{
   asking=t.report?0:t.id;Native.shareText(reportText(t));
 };
 $('markSent').onclick=()=>markSent(shown);
+$('company').onclick=()=>{
+  const t=trips.find(x=>x.id===shown);
+  if(!window.Native||!Native.openCompany)return say('Backup works in the app only');
+  asking=t.report?0:t.id;Native.openCompany(reportText(t));
+};
 
 /* what may stop the alarm on this phone */
 const PROBLEMS={notify:'Notifications are off',exact:'Exact alarms are off',full:'Full screen alarm is not allowed',battery:'Battery saver may stop the alarm',volume:'Alarm volume is zero'};
