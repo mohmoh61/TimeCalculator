@@ -124,15 +124,6 @@ public class MainActivity extends Activity {
       runOnUiThread(() -> openSettings(problem));
     }
 
-    @JavascriptInterface public void shareText(String text) {
-      runOnUiThread(() -> {
-        Intent send = new Intent(Intent.ACTION_SEND);
-        send.setType("text/plain");
-        send.putExtra(Intent.EXTRA_TEXT, text);
-        startActivity(Intent.createChooser(send, null));
-      });
-    }
-
     @JavascriptInterface public boolean savePhoto(String base64) {
       return Photos.save(MainActivity.this, base64);
     }
