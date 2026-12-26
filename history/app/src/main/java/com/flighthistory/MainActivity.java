@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -92,7 +93,44 @@ public class MainActivity extends Activity {
     }
   }
 
+  @Override protected void onResume() {
+    super.onResume();
+    if (web != null) web.evaluateJavascript("window.appResumed&&appResumed()", null);
+  }
+
+  private void openSettings(String problem) {
+    Uri app = Uri.parse("package:" + getPackageName());
+    Intent page = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
+    if (problem.equals("notify")) {
+      page = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+    } else if (problem.equals("full") && Build.VERSION.SDK_INT >= 34) {
+      page = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app);
+    }
+    try {
+      startActivity(page);
+    } catch (ActivityNotFoundException e) {
+      startActivity(new Intent(Settings.ACTION_SETTINGS));
+    }
+  }
+
   private class Bridge {
+    @JavascriptInterface public String alarmStatus() {
+      return Alarms.status(MainActivity.this);
+    }
+
+    @JavascriptInterface public void fixAlarm(String problem) {
+      runOnUiThread(() -> openSettings(problem));
+    }
+
+    @JavascriptInterface public void shareText(String text) {
+      runOnUiThread(() -> {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, null));
+      });
+    }
+
     @JavascriptInterface public boolean savePhoto(String base64) {
       return Photos.save(MainActivity.this, base64);
     }

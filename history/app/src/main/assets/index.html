@@ -66,6 +66,9 @@ h1{padding:0 70px}
 #rosterNote{margin-top:10px;text-align:center}
 #new{display:block;width:auto;font-size:17px;padding:12px 18px;margin:4px auto 10px 0;box-shadow:0 2px 12px #000}
 #alarmBox{margin-top:8px}
+#health button{font-weight:400}
+#health p{margin-top:8px}
+#warn{margin-bottom:8px}
 #alarmBox label{margin:4px 0 0}
 [hidden]{display:none!important}
 </style>
@@ -77,6 +80,7 @@ h1{padding:0 70px}
 <h1 data-keep>Flight History</h1>
 
 <section id="home">
+  <button id="warn" class="warn" hidden>The alarm may not ring: check settings</button>
   <button id="new" class="go">+ New flight</button>
   <button id="sort"></button>
   <div class="two gap search"><label>Search by date<input type="date" id="find"></label><label>Search by destination<input id="findName" autocomplete="off"></label></div>
@@ -106,6 +110,7 @@ h1{padding:0 70px}
 <section id="detail" hidden>
   <button id="back">Back</button>
   <div id="info"></div>
+  <div class="two gap"><button id="shareReport" class="go">Share report</button><button id="markSent">Mark report sent</button></div>
   <div class="two gap"><button id="edit">Edit</button><button id="del">Delete</button></div>
 </section>
 <div id="msg"></div>
@@ -127,6 +132,7 @@ h1{padding:0 70px}
   <button id="alarmOn"></button>
   <div id="alarmBox"><p class="tag">Alarm before departure</p><section class="two"><label>Hours<input type="number" id="alarmH" min="0" max="23" inputmode="numeric"></label><label>Minutes<input type="number" id="alarmM" min="0" max="59" inputmode="numeric"></label></section></div>
   <button id="testAlarm">Test alarm</button>
+  <div id="health"></div>
   <p id="nextAlarm" class="tag"></p>
   <button id="menuClose" class="go">Close</button>
 </div></div>
@@ -139,11 +145,12 @@ h1{padding:0 70px}
 <script src="i18n.js"></script>
 <script src="roster.js"></script>
 <script src="viewer.js"></script>
+<script src="report.js"></script>
 <script>
 setTimeout(()=>document.getElementById('splash').remove(),2000);
 document.getElementById('lang').onclick=toggleLang;
 // settings: backup and restore are off while a flight is being edited
-document.getElementById('gear').onclick=()=>{for(const id of['months','backup','send','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false};
+document.getElementById('gear').onclick=()=>{for(const id of['months','backup','send','restore','rosterOpen'])$(id).hidden=page==='form';$('menu').hidden=false;checkAlarm()};
 document.getElementById('menu').onclick=e=>{if(e.target.id==='menu'||(e.target.tagName==='BUTTON'&&!['lang','alarmOn'].includes(e.target.id)))$('menu').hidden=true};
 const LEGS=[['out','Outbound'],['ret','Return']];
 const FIELDS=[['date','Date','date'],['no','Flight No.','text'],['std','Scheduled dep.','time'],['atd','Actual dep.','time'],['type','Aircraft type','text'],['reg','Aircraft reg.','text'],['paxC','Business pax','number'],['paxY','Economy pax','number']];
@@ -200,7 +207,7 @@ function showAlarm(){
   $('alarmBox').hidden=!alarmOn();
   $('alarmH').value=Math.floor(alarmBefore()/60);$('alarmM').value=alarmBefore()%60;
 }
-$('alarmOn').onclick=()=>{localStorage.setItem('alarmOn',alarmOn()?'0':'1');showAlarm();syncAlarms()};
+$('alarmOn').onclick=()=>{localStorage.setItem('alarmOn',alarmOn()?'0':'1');showAlarm();syncAlarms();checkAlarm()};
 $('alarmH').onchange=$('alarmM').onchange=()=>{
   const n=(parseInt($('alarmH').value,10)||0)*60+(parseInt($('alarmM').value,10)||0);
   if(n>0&&n<1440)localStorage.setItem('alarmBefore',n);
@@ -279,6 +286,7 @@ function detail(t){
   $('info').innerHTML=`<div class="box"><h2>${esc(t.name||'Flight')}</h2><p class="tag">${kind(t)}</p><p><b>Crew count:</b> ${esc(t.crewCount||'--')}</p><p>${esc(report(t))}</p></div>`+
     LEGS.map(([k,title])=>`<div class="box"><h2>${title}</h2>${FIELDS.map(([f,label])=>`<p><b>${label}:</b> ${esc(t[k][f]||'--')}</p>`).join('')}<p class="delay">Delay: ${delayOf(t[k])}</p>${t[k].pax?`<p><b>Passengers (total):</b> ${esc(t[k].pax)}</p>`:''}
       <p><b>Events:</b></p><p dir="auto">${esc(t[k].notes||'--')}</p><div class="photos">${thumbs(t[k].photos)}</div>${t[k].rest?'<p><b>Crew rest</b></p>'+restView(t[k],k):''}</div>`).join('');
+  $('markSent').disabled=!!t.report;
   show('detail');
 }
 
@@ -509,6 +517,40 @@ $('testAlarm').onclick=()=>{
   if(window.Native&&Native.testAlarm){Native.testAlarm();say('Alarm in 10 seconds')}
 };
 
+/* report to management, as text */
+let asking=0;
+async function markSent(id){
+  const t=trips.find(x=>x.id===id);if(!t||t.report)return;
+  t.report=true;t.reportDate=iso(new Date());
+  try{await tx('readwrite',s=>s.put(t));await load();if(page==='detail'&&shown===id)detail(trips.find(x=>x.id===id))}
+  catch(x){say('Could not save. Check phone storage.')}
+}
+$('shareReport').onclick=()=>{
+  const t=trips.find(x=>x.id===shown);
+  if(!window.Native||!Native.shareText)return say('Backup works in the app only');
+  asking=t.report?0:t.id;Native.shareText(reportText(t));
+};
+$('markSent').onclick=()=>markSent(shown);
+
+/* what may stop the alarm on this phone */
+const PROBLEMS={notify:'Notifications are off',exact:'Exact alarms are off',full:'Full screen alarm is not allowed',battery:'Battery saver may stop the alarm'};
+function checkAlarm(){
+  const s=window.Native&&Native.alarmStatus&&alarmOn()?JSON.parse(Native.alarmStatus()):null;
+  const bad=s?Object.keys(PROBLEMS).filter(k=>s[k]===false):[];
+  $('warn').hidden=!bad.length;
+  $('health').innerHTML=!s?'':bad.map(k=>`<p class="tag">${PROBLEMS[k]}</p><button data-fix="${k}">Fix</button>`).join('')
+    +(s.xiaomi?'<p class="tag">Xiaomi: turn on Autostart for this app</p><button data-fix="app">Open app settings</button>':'')
+    +(s.rang?`<p>Last alarm rang: ${s.rang}</p>`:'');
+}
+$('health').onclick=e=>{if(e.target.dataset.fix)Native.fixAlarm(e.target.dataset.fix)};
+$('warn').onclick=()=>$('gear').click();
+// back from the share list or from the phone settings
+function appResumed(){
+  checkAlarm();
+  const id=asking;asking=0;
+  if(id&&confirm(localStorage.getItem('lang')==='ar'?'هل تم إرسال التقرير؟':'Was the report sent?'))markSent(id);
+}
+
 /* roster import */
 $('rosterOpen').onclick=()=>{$('rosterText').value='';$('rosterNote').textContent='';$('roster').hidden=false};
 $('rosterClose').onclick=()=>{$('roster').hidden=true};
@@ -536,7 +578,7 @@ function goBack(){
   if(page==='archive'){$('aBack').click();return true}
   return false;
 }
-dbOpen().then(d=>{db=d;return load()}).then(()=>{home();return syncAlarms()}).catch(()=>say('Storage is not available on this phone'));
+dbOpen().then(d=>{db=d;return load()}).then(()=>{home();return syncAlarms()}).then(checkAlarm).catch(()=>say('Storage is not available on this phone'));
 </script>
 </body>
 </html>

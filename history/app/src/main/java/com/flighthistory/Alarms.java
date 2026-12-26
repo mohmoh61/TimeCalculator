@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
+import android.os.Build;
+import android.os.PowerManager;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -82,7 +84,27 @@ final class Alarms {
     set(c, System.currentTimeMillis() + 10000, ring(c, TEST, "Test alarm", "Flight History"));
   }
 
+  /** What could stop the alarm on this phone, for the warning in the app. */
+  static String status(Context c) {
+    NotificationManager notes = c.getSystemService(NotificationManager.class);
+    NotificationChannel channel = notes.getNotificationChannel(CHANNEL);
+    boolean notify = notes.areNotificationsEnabled()
+        && (channel == null || channel.getImportance() >= NotificationManager.IMPORTANCE_HIGH);
+    boolean exact = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+    boolean full = Build.VERSION.SDK_INT < 34 || notes.canUseFullScreenIntent();
+    boolean battery = c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
+    long rang = prefs(c).getLong("rang", 0);
+    try {
+      return new JSONObject().put("notify", notify).put("exact", exact).put("full", full).put("battery", battery)
+          .put("xiaomi", Build.MANUFACTURER.equalsIgnoreCase("Xiaomi"))
+          .put("rang", rang == 0 ? "" : cairo("dd/MM HH:mm").format(new Date(rang))).toString();
+    } catch (JSONException e) {
+      return "{}";
+    }
+  }
+
   static void show(Context c, String title, String text) {
+    prefs(c).edit().putLong("rang", System.currentTimeMillis()).apply();
     NotificationManager manager = c.getSystemService(NotificationManager.class);
     NotificationChannel channel = new NotificationChannel(CHANNEL, "Flight alarm", NotificationManager.IMPORTANCE_HIGH);
     channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder()
